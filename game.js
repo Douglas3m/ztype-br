@@ -564,30 +564,30 @@
       AudioFX.playShieldHit();
     }
 
+    // Atinge inimigos de longe dentro do alcance radioativo!
+    // REGRA: A radioatividade NUNCA destrói palavras comuns/chefes sozinha — deixa sempre pelo menos 1 letra para o jogador digitar!
     for (const e of [...enemies]) {
       if (!e || e._destroyed || !isEnemyVisible(e, false)) continue;
       const dist = Math.hypot(e.x - originX, e.y - originY);
       if (dist <= maxRange) {
         e.hitFlash = 0.22;
         if (e.type === 'missile') {
-          spawnExplosion(e.x, e.y, radColor, 12);
+          spawnExplosion(e.x, e.y, radColor, 10);
           completeEnemyWord(e);
           continue;
         }
         if (e.type !== 'boss') {
-          const push = isHitCounter ? 26 : 14;
+          const push = isHitCounter ? 24 : 12;
           const ang = Math.atan2(e.y - originY, e.x - originX);
-          e.x += Math.cos(ang) * push * 0.6;
+          e.x += Math.cos(ang) * push * 0.5;
           e.y = Math.max(18, e.y - push);
         }
         for (let k = 0; k < letterDamage; k++) {
+          // Nunca elimina a última letra — o jogador SEMPRE precisa digitar para finalizar a palavra!
+          if (countUnhitLetters(e) <= 1) break;
           const nIdx = getNextUnhitIndex(e);
           if (nIdx >= 0) {
             e.hitMask[nIdx] = true;
-            if (countUnhitLetters(e) <= 0) {
-              completeEnemyWord(e);
-              break;
-            }
           }
         }
       }
@@ -820,8 +820,42 @@
     spin: 0,
     crystal: 'none', // 'none' | 'red' | 'blue' | 'yellow'
     shredTimer: 0,
-    yellowCounter: 0
+    yellowCounter: 0,
+    level: 1,
+    xp: 0
   };
+
+  function addForcePodXP(amount) {
+    if (amount <= 0) return;
+    forcePod.xp = (forcePod.xp || 0) + amount;
+    const needed = forcePod.level * 18;
+    if (forcePod.level < 8 && forcePod.xp >= needed) {
+      forcePod.xp -= needed;
+      forcePod.level++;
+      AudioFX.playUpgrade();
+      shockwaves.push({
+        x: forcePod.x,
+        y: forcePod.y,
+        radius: 8,
+        maxRadius: 68,
+        alpha: 0.85,
+        color: FORCE_STYLES[forcePod.type].color
+      });
+      spawnFloatingText(
+        forcePod.x,
+        forcePod.y - 26,
+        `⚡ FORCE POD EVOLUIU: NV ${forcePod.level}!`,
+        FORCE_STYLES[forcePod.type].color
+      );
+      updateHUD();
+    }
+  }
+
+  // Calibragem de Precisão Progressiva (sobe ao digitar corretamente, cai ao errar)
+  let precisionMeter = 40; // 0..100%
+  // Integridade do Escudo de Proteção Externa (enfraquece com o tempo e sob ataques -> precisa buscar mais!)
+  let shieldIntegrity = 100; // 0..100%
+  let shieldWarnedLow = false;
 
   let beamCharge = 0; // 0..100
   let waveBeams = [];
@@ -1134,40 +1168,40 @@
       lifeGain = 6;
       damage = 18;
     } else if (type === 'missile') {
-      baseSpeed = 86;
-      radius = 11;
+      baseSpeed = 108;
+      radius = 12;
       color = '#ff4d6d';
-      points = 75;
+      points = 95;
       lifeGain = 5;
-      damage = 15;
+      damage = 42;
     } else if (type === 'interceptor') {
-      baseSpeed = 64;
+      baseSpeed = 68;
       radius = 16;
       color = '#a78bfa';
       points = 140;
-      lifeGain = 12;
-      damage = 25;
+      lifeGain = 10;
+      damage = 44;
     } else if (type === 'cruiser') {
-      baseSpeed = 36;
+      baseSpeed = 38;
       radius = 24;
       color = '#34d399';
       points = 220;
-      lifeGain = 18;
-      damage = 35;
+      lifeGain = 14;
+      damage = 62;
     } else if (type === 'frigate') {
-      baseSpeed = 22;
+      baseSpeed = 24;
       radius = 36;
       color = '#ff9f1c';
       points = 420;
-      lifeGain = 30;
-      damage = 45;
+      lifeGain = 24;
+      damage = 85;
     } else if (type === 'boss') {
-      baseSpeed = 26;
+      baseSpeed = 28;
       radius = 58;
       color = '#ff3b6b';
-      points = 1200;
-      lifeGain = 80;
-      damage = 65;
+      points = 1400;
+      lifeGain = 55;
+      damage = 135;
       phasesTotal = Math.min(8, 3 + Math.floor(wave / 5));
     }
 
@@ -1212,13 +1246,13 @@
       angle: Math.PI / 2,
       wobblePhase: Math.random() * Math.PI * 2,
       hitFlash: 0,
-      bossSpecialCd: type === 'boss' ? 4.5 : 0,
-      // Mísseis-palavra lançados por Fragatas e Chefes
+      bossSpecialCd: type === 'boss' ? 3.2 : 0,
+      // Mísseis-palavra mais agressivos lançados por Fragatas e Chefes
       missileCooldown:
         type === 'frigate'
-          ? 3.1 + Math.random() * 1.1
+          ? 2.4 + Math.random() * 0.9
           : type === 'boss'
-            ? 2.8
+            ? 2.0
             : 0,
       missileCharge: 0,
       launchToggle: 1,
@@ -1421,7 +1455,9 @@
         },
         forcePod: {
           type: forcePod.type,
-          crystal: forcePod.crystal
+          crystal: forcePod.crystal,
+          level: forcePod.level || 1,
+          xp: forcePod.xp || 0
         },
         sentinel: {
           charges: sentinel.charges,
@@ -1547,7 +1583,12 @@
 
     forcePod.type = FORCE_STYLES[saved.forcePod?.type] ? saved.forcePod.type : selectedForce;
     forcePod.crystal = saved.forcePod?.crystal || 'none';
+    forcePod.level = Math.max(1, Number(saved.forcePod?.level || 1));
+    forcePod.xp = Number(saved.forcePod?.xp || 0);
     forcePod.attached = true;
+    precisionMeter = 50;
+    shieldIntegrity = 100;
+    shieldWarnedLow = false;
     forcePod.vx = 0;
     forcePod.vy = 0;
     forcePod.x = width / 2;
@@ -1691,6 +1732,11 @@
     forcePod.type = selectedForce;
     forcePod.attached = true;
     forcePod.crystal = 'none';
+    forcePod.level = 1;
+    forcePod.xp = 0;
+    precisionMeter = 40;
+    shieldIntegrity = 100;
+    shieldWarnedLow = false;
     forcePod.vx = 0;
     forcePod.vy = 0;
     forcePod.x = width / 2;
@@ -1921,11 +1967,13 @@
     if (forcePod.attached) {
       forcePod.attached = false;
       forcePod.vx = 0;
-      forcePod.vy = -420;
-      spawnFloatingText(forcePod.x, forcePod.y - 20, `${FORCE_STYLES[forcePod.type].name} LANÇADO!`, FORCE_STYLES[forcePod.type].color);
+      forcePod.vy = -420 - (forcePod.level - 1) * 28;
+      addForcePodXP(4);
+      spawnFloatingText(forcePod.x, forcePod.y - 20, `${FORCE_STYLES[forcePod.type].name} NV ${forcePod.level} LANÇADO!`, FORCE_STYLES[forcePod.type].color);
     } else {
       forcePod.attached = true;
-      spawnFloatingText(player.x, player.y - 40, 'FORCE ACOPLADO!', FORCE_STYLES[forcePod.type].color);
+      addForcePodXP(3);
+      spawnFloatingText(player.x, player.y - 40, `FORCE NV ${forcePod.level} ACOPLADO!`, FORCE_STYLES[forcePod.type].color);
     }
   }
 
@@ -1964,6 +2012,8 @@
 
   function grantOuterShield(amount, reason) {
     player.outerShield += amount;
+    shieldIntegrity = 100;
+    shieldWarnedLow = false;
     AudioFX.playShieldGain();
     spawnFloatingText(
       player.x,
@@ -2074,17 +2124,57 @@
       emitRadioactiveWave(player.x, player.y, true);
     }
 
-    // Se encostar diretamente em algo externo: perde Proteção Externa ou Átomos antes da Vida!
+    // Se encostar diretamente em algo externo: Proteção Externa absorve mas ENFRAQUECE (e chefes/mísseis potentes podem vazar dano!)
+    const dmgScale = 1.45 * (1 + Math.min(3.0, (wave - 1) * 0.16));
+    const fullDmg = Math.round((collidingEnemy.damage || 35) * dmgScale);
+
     if (player.outerShield > 0 || player.atoms > 0) {
-      let msg = 'PROTEÇÃO EXTERNA ABSORVEU!';
+      let msg = 'PROTEÇÃO ABSORVEU!';
+      let leakDmg = 0;
       if (player.outerShield > 0) {
-        player.outerShield--;
+        const isHeavy = collidingEnemy.type === 'boss' || collidingEnemy.type === 'frigate' || collidingEnemy.type === 'missile';
+        const integrityLoss = isHeavy ? 85 : 55;
+        shieldIntegrity -= integrityLoss;
+        if (shieldIntegrity <= 0) {
+          player.outerShield = Math.max(0, player.outerShield - 1);
+          shieldIntegrity = player.outerShield > 0 ? 75 : 0;
+          shieldWarnedLow = false;
+          msg = '🛡️ ESCUDO QUEBROU! BUSQUE MAIS!';
+        } else {
+          msg = `🛡️ ESCUDO ENFRAQUECEU (${Math.round(shieldIntegrity)}%)!`;
+        }
+        // Ataques pesados de Chefes / Fragatas / Mísseis vazam dano real se o escudo estiver enfraquecido!
+        if (isHeavy && shieldIntegrity < 65) {
+          leakDmg = Math.round(fullDmg * 0.45);
+        }
       } else {
-        player.atoms = Math.max(0, player.atoms - 2);
+        player.atoms = Math.max(0, player.atoms - 3);
         msg = 'ÁTOMOS PERDIDOS NO IMPACTO!';
+        if (collidingEnemy.type === 'boss') {
+          leakDmg = Math.round(fullDmg * 0.5);
+        }
       }
+
+      if (leakDmg > 0) {
+        player.life = Math.max(0, player.life - leakDmg);
+        spawnFloatingText(player.x, player.y - 26, `PERFUROU -${leakDmg} ❤️`, '#ff3b6b');
+        if (player.life <= 0) {
+          if ((player.atomLives || 0) > 0) {
+            player.atomLives--;
+            player.atoms = MAX_ORBIT_ATOMS;
+            player.life = 70;
+            emitRadioactiveWave(player.x, player.y, true);
+            spawnFloatingText(player.x, player.y - 72, `☢️ VIDA ATÔMICA SALVOU! (${player.atomLives})`, '#bef264');
+          } else {
+            updateHUD();
+            triggerGameOver();
+            return;
+          }
+        }
+      }
+
       AudioFX.playShieldHit();
-      triggerShake(0.28, 7);
+      triggerShake(0.32, 8);
       spawnFloatingText(player.x, player.y - 52, msg, '#38f2ff');
 
       shockwaves.push({
@@ -2116,8 +2206,7 @@
       return;
     }
 
-    const dmgScale = 1 + Math.min(2.6, (wave - 1) * 0.14);
-    const dmg = Math.round((collidingEnemy.damage || 25) * dmgScale);
+    const dmg = fullDmg;
     player.life = Math.max(0, player.life - dmg);
 
     // Se a vida chegar a 0, tenta consumir 1 Vida Atômica (cada 12 átomos extras) para reviver!
@@ -2190,7 +2279,10 @@
     hudCombo.textContent = `x${mult}`;
     hudLife.textContent = `❤️ ${player.life.toLocaleString('pt-BR')}`;
     hudLife.classList.toggle('low', player.life <= 35 && player.outerShield === 0);
-    hudOuterShield.textContent = `🛡️ ${player.outerShield}`;
+    hudOuterShield.textContent =
+      player.outerShield > 0
+        ? `🛡️ ${player.outerShield} (${Math.round(shieldIntegrity)}%)`
+        : '🛡️ 0';
     const totalAtomPower = getTotalAtomPower();
     const atomIcon = totalAtomPower >= 15 ? '☢️' : '⚛️';
     const atomLivesTag = (player.atomLives || 0) > 0 ? ` (+${player.atomLives})` : '';
@@ -2211,10 +2303,10 @@
         ? `🛰️ ${sentinel.activeAmmo}t • IA${sentinel.iqLevel}`
         : `🛰️ ${sentinel.charges} • IA${sentinel.iqLevel}`;
     const crystalTag = forcePod.crystal === 'none' ? '' : ` • ${forcePod.crystal[0].toUpperCase()}`;
-    hudForce.textContent = `${FORCE_STYLES[forcePod.type].name}${crystalTag}`;
+    hudForce.textContent = `${FORCE_STYLES[forcePod.type].name} NV${forcePod.level || 1}${crystalTag}`;
     const acc = totalKeys > 0 ? Math.round((correctKeys / totalKeys) * 100) : 100;
-    const isPrecisionFocus = acc >= 95 && totalKeys >= 10;
-    hudAccuracy.textContent = isPrecisionFocus ? `🎯 ${acc}%` : `${acc}%`;
+    const isPrecisionFocus = precisionMeter >= 80;
+    hudAccuracy.textContent = isPrecisionFocus ? `🎯 ${Math.round(precisionMeter)}%` : `${Math.round(precisionMeter)}% (${acc}%)`;
     hudAccuracy.classList.toggle('focus', isPrecisionFocus);
     hudEmp.textContent = empCharges > 0 ? '⚡'.repeat(empCharges) : '—';
     hudWpm.textContent = String(computeWPM());
@@ -2375,8 +2467,10 @@
 
   function fireLaserAt(enemy, lethal, sourceShip = player) {
     const tier = getCurrentWeaponTier();
-    const acc = totalKeys > 0 ? (correctKeys / totalKeys) * 100 : 100;
-    const precisionFocus = acc >= 95 && totalKeys >= 10;
+    // Precisão real progressiva baseada na digitação correta (0..100%)
+    const precRatio = Math.max(0, Math.min(1, precisionMeter / 100));
+    const precisionFocus = precisionMeter >= 80;
+    const spreadFactor = (1 - precRatio) * 18; // Quanto mais preciso você digita, mais cirúrgico o tiro fica!
     const modeInfo = WEAPON_MODES[activeWeaponMode] || WEAPON_MODES.standard;
     const dx = enemy.x - sourceShip.x;
     const dy = enemy.y - sourceShip.y;
@@ -2401,11 +2495,13 @@
     for (const offset of beamOffsets) {
       const muzzleX = sourceShip.x + Math.cos(sourceShip.targetAngle) * 20 + perpX * offset;
       const muzzleY = sourceShip.y + Math.sin(sourceShip.targetAngle) * 20 + perpY * offset;
+      const jitterX = (Math.random() - 0.5) * spreadFactor;
+      const jitterY = (Math.random() - 0.5) * spreadFactor;
       lasers.push({
         x: muzzleX,
         y: muzzleY,
-        targetX: enemy.x + perpX * (offset * (precisionFocus ? 0.08 : 0.25)),
-        targetY: enemy.y + perpY * (offset * (precisionFocus ? 0.08 : 0.25)),
+        targetX: enemy.x + perpX * (offset * (precisionFocus ? 0.04 : 0.28)) + jitterX,
+        targetY: enemy.y + perpY * (offset * (precisionFocus ? 0.04 : 0.28)) + jitterY,
         life: 0.14 + Math.min(0.08, tier.level * 0.01),
         maxLife: 0.14 + Math.min(0.08, tier.level * 0.01),
         width: lethal ? tier.width + 1 : tier.width,
@@ -2553,43 +2649,39 @@
       beamCharge + ((precisionFocus ? 6 : 4.5) + waveChargeBonus) * STANCES[stance].beamMult * (activePerks.beamMult || 1)
     );
 
-    // Disparo auxiliar do Force Pod conforme cristal coletado (evolui a cada onda!)
+    // Disparo auxiliar do Force Pod com EVOLUÇÃO PRÓPRIA (NV 1–8)!
+    const fpLvl = forcePod.level || 1;
     if (forcePod.crystal === 'red') {
-      const redW = Math.min(5.2, 2.8 + (wave - 1) * 0.2);
-      lasers.push({
-        x: forcePod.x - 10,
-        y: forcePod.y,
-        targetX: enemy.x - 6,
-        targetY: enemy.y,
-        life: 0.14,
-        maxLife: 0.14,
-        width: redW,
-        color: '#f43f5e'
-      });
-      lasers.push({
-        x: forcePod.x + 10,
-        y: forcePod.y,
-        targetX: enemy.x + 6,
-        targetY: enemy.y,
-        life: 0.14,
-        maxLife: 0.14,
-        width: redW,
-        color: '#f43f5e'
-      });
+      addForcePodXP(2);
+      const redW = Math.min(5.6, 2.6 + fpLvl * 0.35);
+      const redOffsets = fpLvl >= 5 ? [-14, -5, 5, 14] : fpLvl >= 3 ? [-12, 0, 12] : [-10, 10];
+      for (const ro of redOffsets) {
+        lasers.push({
+          x: forcePod.x + ro,
+          y: forcePod.y,
+          targetX: enemy.x + ro * 0.4,
+          targetY: enemy.y,
+          life: 0.15,
+          maxLife: 0.15,
+          width: redW,
+          color: '#f43f5e',
+          precisionCore: fpLvl >= 4
+        });
+      }
     } else if (forcePod.crystal === 'blue') {
-      // Rebound Lasers azuis ganham mais ricochetes conforme a onda evolui!
+      addForcePodXP(2);
       const side = Math.random() < 0.5 ? -1 : 1;
       reboundBolts.push({
         x: forcePod.x,
         y: forcePod.y,
-        vx: side * 380,
+        vx: side * (380 + fpLvl * 20),
         vy: -440,
-        bounces: Math.min(5, 2 + Math.floor((wave - 1) / 2)),
-        life: 1.5
+        bounces: Math.min(7, 2 + fpLvl),
+        life: 1.6
       });
     } else if (forcePod.crystal === 'yellow') {
-      // Homing Plasma amarelo dispara mais frequentemente conforme a onda evolui!
-      const yellowThreshold = wave >= 6 ? 1 : wave >= 3 ? 2 : 3;
+      addForcePodXP(2);
+      const yellowThreshold = fpLvl >= 4 ? 1 : fpLvl >= 2 ? 2 : 3;
       forcePod.yellowCounter++;
       if (forcePod.yellowCounter >= yellowThreshold) {
         forcePod.yellowCounter = 0;
@@ -2604,12 +2696,26 @@
             targetY: nearMissile.y,
             life: 0.2,
             maxLife: 0.2,
-            width: 3.2,
+            width: 3.2 + fpLvl * 0.2,
             color: '#facc15'
           });
           completeEnemyWord(nearMissile);
         }
       }
+    } else if (fpLvl >= 2 && sourceShip === player) {
+      // A partir do NV 2, mesmo sem cristal o Force Pod dispara feixe auxiliar sincronizado!
+      addForcePodXP(1);
+      lasers.push({
+        x: forcePod.x,
+        y: forcePod.y,
+        targetX: enemy.x,
+        targetY: enemy.y,
+        life: 0.14,
+        maxLife: 0.14,
+        width: 2.2 + fpLvl * 0.25,
+        color: FORCE_STYLES[forcePod.type].color,
+        precisionCore: fpLvl >= 5
+      });
     }
 
     enemy.hitFlash = 0.14;
@@ -2815,6 +2921,7 @@
 
     correctKeys++;
     combo++;
+    precisionMeter = Math.min(100, precisionMeter + 5);
     if (combo > bestCombo) bestCombo = combo;
 
     const dx = enemy.x - player.x;
@@ -3069,6 +3176,7 @@
 
     correctKeys++;
     combo++;
+    precisionMeter = Math.min(100, precisionMeter + 5);
     if (combo > bestCombo) bestCombo = combo;
     if (combo === 15) spawnFloatingText(player.x, player.y - 68, '✨ ÓTIMO RITMO!', '#38f2ff');
     else if (combo === 35) spawnFloatingText(player.x, player.y - 68, '🔥 INCRÍVEL!', '#ff9f1c');
@@ -3080,6 +3188,16 @@
 
     enemy.hitMask[nextIdx] = true;
     enemy.typedCount++;
+
+    // Mira Cirúrgica (100% precisão): tiro crítico arranca uma letra bônus quando restam > 2 letras!
+    if (precisionMeter >= 100 && countUnhitLetters(enemy) > 2 && combo % 4 === 0) {
+      const critIdx = getNextUnhitIndex(enemy);
+      if (critIdx >= 0) {
+        enemy.hitMask[critIdx] = true;
+        spawnFloatingText(enemy.x, enemy.y - 24, '🎯 CRÍTICO!', '#fde047');
+      }
+    }
+
     const wordFinished = countUnhitLetters(enemy) <= 0;
 
     fireLaserAt(enemy, wordFinished, player);
@@ -3095,6 +3213,7 @@
   function registerMiss() {
     combo = 0;
     perfectStreak = 0;
+    precisionMeter = Math.max(0, precisionMeter - 22);
     if (lockedEnemy) {
       lockedEnemy.hadMiss = true;
       const nIdx = getNextUnhitIndex(lockedEnemy);
@@ -3216,9 +3335,9 @@
         bl.timer = 0.65;
         AudioFX.playWaveBeam();
       } else if (bl.phase === 'fire') {
-        if (Math.abs(player.x - bl.x) < 28 && !bl.hitPlayer) {
+        if (Math.abs(player.x - bl.x) < 30 && !bl.hitPlayer) {
           bl.hitPlayer = true;
-          handlePlayerDamage({ type: 'boss', damage: 30, color: '#ff3b6b' });
+          handlePlayerDamage({ type: 'boss', damage: 95, color: '#ff3b6b' });
         }
         if (bl.timer <= 0) bossLasers.splice(i, 1);
       }
@@ -3578,23 +3697,43 @@
       forcePod.y = Math.max(90, Math.min(height - 90, forcePod.y + forcePod.vy * dt));
     }
 
-    // Force Pod bloqueia mísseis inimigos e tritura naves ao encostar!
+    // Desgaste progressivo da Proteção Externa: escudos enfraquecem com o tempo e obrigam a buscar mais!
+    if (player.outerShield > 0) {
+      shieldIntegrity -= (2.8 + Math.min(6, wave * 0.28)) * dt;
+      if (shieldIntegrity < 35 && !shieldWarnedLow) {
+        shieldWarnedLow = true;
+        spawnFloatingText(player.x, player.y - 64, '⚠️ PROTEÇÃO FRACA — BUSQUE MAIS!', '#facc15');
+      }
+      if (shieldIntegrity <= 0) {
+        player.outerShield = Math.max(0, player.outerShield - 1);
+        shieldIntegrity = player.outerShield > 0 ? 85 : 0;
+        shieldWarnedLow = false;
+        AudioFX.playShieldHit();
+        spawnFloatingText(player.x, player.y - 64, '🛡️ PROTEÇÃO DISSIPOU!', '#ff9f1c');
+        updateHUD();
+      }
+    }
+
+    // Force Pod bloqueia mísseis inimigos, tritura naves ao encostar e EVOLUI (NV 1–8)!
     if (forcePod.shredTimer > 0) forcePod.shredTimer -= dt;
+    const fpReach = 19 + (forcePod.level - 1) * 2.5;
     for (const e of [...enemies]) {
       if (!e || e._destroyed) continue;
       const df = Math.hypot(e.x - forcePod.x, e.y - forcePod.y);
-      if (df < e.radius + 19) {
+      if (df < e.radius + fpReach) {
         if (e.type === 'missile') {
           spawnExplosion(e.x, e.y, FORCE_STYLES[forcePod.type].color, 14);
+          addForcePodXP(8);
           completeEnemyWord(e);
           continue;
         }
         if (!forcePod.attached && forcePod.shredTimer <= 0) {
           const nIdx = getNextUnhitIndex(e);
           if (nIdx >= 0) {
-            forcePod.shredTimer = Math.max(0.14, FORCE_STYLES[forcePod.type].shredCd - (wave - 1) * 0.025);
+            forcePod.shredTimer = Math.max(0.11, FORCE_STYLES[forcePod.type].shredCd - (forcePod.level - 1) * 0.045);
             e.hitMask[nIdx] = true;
             e.hitFlash = 0.14;
+            addForcePodXP(5);
             spawnExplosion(forcePod.x, forcePod.y, FORCE_STYLES[forcePod.type].color, 6);
             if (countUnhitLetters(e) <= 0) {
               completeEnemyWord(e);
@@ -3878,19 +4017,29 @@
 
       // Se a nave/míssil passar pela linha inferior sem ser destruída, desconta na Vida!
       if (e.type !== 'boss' && e.y > height + e.radius + 16) {
-        const escapeDmg = e.damage || 20;
+        // Inimigos que passam de você arrancam vida AGRESSIVAMENTE (risco real de morte!)
+        const escScale = 1.55 * (1 + Math.min(2.6, (wave - 1) * 0.15));
+        const escapeDmg = Math.round((e.damage || 35) * escScale);
         player.life = Math.max(0, player.life - escapeDmg);
         AudioFX.playEscapeWarning();
+        triggerShake(0.28, 7);
         spawnFloatingText(
           Math.max(70, Math.min(width - 70, e.x)),
           height - 28,
-          `ESCAPOU! -${escapeDmg} ❤️`,
+          `PASSOU! -${escapeDmg} ❤️`,
           '#ff3b6b'
         );
         if (e.countsForWave) waveClearedCount++;
         if (lockedEnemy && lockedEnemy.id === e.id) lockedEnemy = null;
         enemies.splice(i, 1);
         i--;
+        if (player.life <= 0 && (player.atomLives || 0) > 0) {
+          player.atomLives--;
+          player.atoms = MAX_ORBIT_ATOMS;
+          player.life = 70;
+          emitRadioactiveWave(player.x, player.y, true);
+          spawnFloatingText(player.x, player.y - 70, `☢️ VIDA ATÔMICA SALVOU! (${player.atomLives})`, '#bef264');
+        }
         updateHUD();
         if (player.life <= 0) {
           triggerGameOver();
@@ -4272,9 +4421,37 @@
 
   function drawForcePod() {
     const fInfo = FORCE_STYLES[forcePod.type];
+    const fpLvl = forcePod.level || 1;
+    const fpScale = 1 + Math.min(0.45, (fpLvl - 1) * 0.065);
     ctx.save();
     ctx.translate(forcePod.x, forcePod.y);
 
+    // Anel evolutivo do Force Pod (NV 2+) e satélites orbitais (NV 4+)
+    if (fpLvl >= 2) {
+      ctx.save();
+      ctx.rotate(-forcePod.spin * 0.7);
+      ctx.strokeStyle = fInfo.color;
+      ctx.globalAlpha = 0.55;
+      ctx.lineWidth = 1.6;
+      ctx.setLineDash([7, 5]);
+      ctx.beginPath();
+      ctx.arc(0, 0, 18 * fpScale, 0, Math.PI * 2);
+      ctx.stroke();
+      if (fpLvl >= 4) {
+        const orbs = Math.min(4, fpLvl - 2);
+        ctx.globalAlpha = 0.95;
+        ctx.fillStyle = '#ffffff';
+        for (let o = 0; o < orbs; o++) {
+          const ang = (o * Math.PI * 2) / orbs;
+          ctx.beginPath();
+          ctx.arc(Math.cos(ang) * 18 * fpScale, Math.sin(ang) * 18 * fpScale, 2.5, 0, Math.PI * 2);
+          ctx.fill();
+        }
+      }
+      ctx.restore();
+    }
+
+    ctx.scale(fpScale, fpScale);
     const halo = ctx.createRadialGradient(0, 0, 3, 0, 0, 24);
     halo.addColorStop(0, fInfo.glow);
     halo.addColorStop(1, 'rgba(0,0,0,0)');
@@ -4430,8 +4607,9 @@
       }
     }
 
-    // Camadas visuais de Proteção Externa (raio ampliado para maior cobertura defensiva!)
+    // Camadas visuais de Proteção Externa (piscam em amarelo/vermelho quando enfraquecidas!)
     const visibleLayers = Math.min(5, player.outerShield);
+    const shieldWeak = shieldIntegrity < 38;
     for (let layer = 0; layer < visibleLayers; layer++) {
       ctx.save();
       ctx.translate(player.x, player.y);
@@ -4440,8 +4618,13 @@
       ctx.rotate(rot);
       ctx.beginPath();
       ctx.arc(0, 0, 44 + layer * 8, 0, Math.PI * 2);
-      ctx.strokeStyle = layer % 2 === 0 ? 'rgba(56, 242, 255, 0.75)' : 'rgba(52, 211, 153, 0.65)';
-      ctx.lineWidth = 2.4;
+      ctx.strokeStyle =
+        shieldWeak && layer === visibleLayers - 1
+          ? (Math.sin(dangerPulse * 3) > 0 ? 'rgba(250, 204, 21, 0.85)' : 'rgba(255, 59, 107, 0.65)')
+          : layer % 2 === 0
+            ? 'rgba(56, 242, 255, 0.75)'
+            : 'rgba(52, 211, 153, 0.65)';
+      ctx.lineWidth = shieldWeak ? 1.8 : 2.4;
       ctx.setLineDash([14, 8]);
       ctx.stroke();
       ctx.restore();
