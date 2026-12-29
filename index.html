@@ -3,11 +3,12 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>ZTYPE BR — Jogo de Digitação Espacial</title>
+  <title>ZTYPE BR — Jogo de Digitação Espacial 3D</title>
   <link rel="icon" type="image/png" href="build/icon.png">
   <link rel="stylesheet" href="styles.css">
   <script defer src="words.js"></script>
   <script defer src="audio.js"></script>
+  <script defer src="ship3d.js"></script>
   <script defer src="game.js"></script>
 </head>
 <body>
@@ -46,6 +47,12 @@
         </div>
 
         <div class="hud-group hud-right">
+          <button type="button" class="hud-btn wingman-btn" id="btn-wingman" title="Nave Aliada — desbloqueada na Onda 10 (Atalho: F3)">
+            🔒 Aliada (O10)
+          </button>
+          <button type="button" class="hud-btn weapon-mode-btn" id="btn-weapon-mode" title="Trocar sistema de arma especial (Atalho: F4)">
+            ⚔️ Padrão
+          </button>
           <button type="button" class="hud-btn sentinel-btn" id="btn-sentinel" title="Ativar Drones Sentinelas evolutivos (Delete/Insert)">
             🛰️
           </button>
@@ -111,11 +118,20 @@
           </div>
         </div>
         <div class="hud-drawer-actions">
+          <button type="button" class="hud-btn save-btn" id="btn-save-game" title="Salvar progresso da partida atual">
+            💾 Salvar
+          </button>
           <button type="button" class="hud-btn" id="btn-stance" title="Alternar postura tática: Equilibrado / Sobrecarga / Cirúrgico (F2)">
             ⚖️ Equilibrado
           </button>
-          <button type="button" class="hud-btn" id="btn-music-dialog-hud" title="Configurar trilha sonora (MP3 local ou YouTube)">
-            🎵 Trilha
+          <button type="button" class="hud-btn" id="btn-toggle-3d" title="Alternar renderização da nave entre 3D e 2D">
+            🧊 3D: ON
+          </button>
+          <button type="button" class="hud-btn" id="btn-colors-hud" title="Personalizar cores da nave e aliada">
+            🎨 Cores
+          </button>
+          <button type="button" class="hud-btn" id="btn-music-dialog-hud" title="Volume Boost até 300% e Trilha Sonora">
+            🔊 Som 300%
           </button>
           <button type="button" class="hud-btn" id="btn-music" title="Ligar/Desligar música synthwave">
             Música: ON
@@ -162,10 +178,10 @@
     <!-- Tela inicial -->
     <section class="start-screen" id="start-screen" aria-label="Menu inicial">
       <div class="start-card">
-        <p class="eyebrow">DEFESA ESPACIAL DE DIGITAÇÃO • v3.1 ULTIMATE VISUAL EDITION</p>
+        <p class="eyebrow">DEFESA ESPACIAL 3D • v3.2 INFINITE EDITION • 10.000.000+ POSSIBILIDADES</p>
         <h1 class="game-title">ZTYPE <span class="title-br">BR</span></h1>
         <p class="subtitle">
-          Digite palavras em português para destruir frotas espaciais, mísseis teleguiados e chefes de setor.
+          Digite palavras em português para comandar sua nave 3D, liberar a Nave Aliada na Onda 10 e explorar setores infinitos.
         </p>
 
         <div class="difficulty-grid" role="group" aria-label="Selecionar dificuldade">
@@ -178,8 +194,8 @@
         </div>
 
         <div class="gamemode-row" role="group" aria-label="Selecionar modo de jogo">
-          <button type="button" class="gamemode-btn active" data-gamemode="campaign">Campanha (20 Ondas)</button>
-          <button type="button" class="gamemode-btn" data-gamemode="endless">Modo Ilimitado ∞</button>
+          <button type="button" class="gamemode-btn" data-gamemode="campaign">Campanha (20 Ondas)</button>
+          <button type="button" class="gamemode-btn active" data-gamemode="endless">Modo Ilimitado ∞</button>
         </div>
 
         <div class="force-row" role="group" aria-label="Selecionar Force Pod estilo R-Type">
@@ -194,28 +210,35 @@
           <button type="button" class="mut-btn" data-mut="earlyconv" title="Convergência já na Onda 5 (+30% pts)">🔄 Convergência Onda 5</button>
         </div>
 
-        <div class="skin-row" role="group" aria-label="Escolher skin da nave">
+        <div class="skin-row" role="group" aria-label="Escolher cor rápida da nave 3D">
           <button type="button" class="skin-btn active" data-skin="cyan">🔷 Ciano</button>
           <button type="button" class="skin-btn" data-skin="phoenix">🔥 Fênix</button>
           <button type="button" class="skin-btn" data-skin="crimson">♦️ Carmesim</button>
           <button type="button" class="skin-btn" data-skin="emerald">💚 Esmeralda</button>
+          <button type="button" class="skin-btn" data-skin="amethyst">🔮 Ametista</button>
+          <button type="button" class="skin-btn" data-skin="gold">👑 Ouro</button>
+          <button type="button" class="skin-btn" data-skin="prism">🌈 Prisma</button>
+          <button type="button" class="skin-btn" id="btn-open-colors" title="Mais cores, RGB livre e 3D">🎨 +Cores &amp; 3D</button>
         </div>
 
         <div class="start-actions">
+          <button type="button" class="btn-continue-saved" id="btn-continue-saved" hidden>
+            ▶ Continuar Jogo Salvo
+          </button>
           <button type="button" class="btn-primary" id="btn-start" autofocus>
             Iniciar Missão
           </button>
           <button type="button" class="btn-secondary" id="btn-start-bot">
-            Iniciar Modo Bot 🤖
+            Modo Bot 🤖
+          </button>
+          <button type="button" class="btn-secondary" id="btn-music-dialog">
+            🔊 Som 300% &amp; Trilha
           </button>
           <button type="button" class="btn-secondary" id="btn-ranking">
             Ranking &amp; Medalhas
           </button>
           <button type="button" class="btn-secondary" id="btn-custom-words">
             Palavras Custom
-          </button>
-          <button type="button" class="btn-secondary" id="btn-music-dialog">
-            🎵 Trilha Sonora
           </button>
           <button type="button" class="btn-secondary" id="btn-help">
             Como Jogar
@@ -225,7 +248,9 @@
         <div class="start-footer">
           <span>Recorde: <strong id="start-highscore">0</strong></span>
           <span class="dot">•</span>
-          <span>Acentos opcionais (<code>c</code> acerta <code>ç</code>, <code>a</code> acerta <code>á/ã</code>)</span>
+          <span id="start-vocab-info">Português Vasto • 10.000.000+ combinações</span>
+          <span class="dot">•</span>
+          <span>Acentos opcionais</span>
         </div>
       </div>
     </section>
@@ -241,17 +266,56 @@
   <dialog id="help-dialog" class="game-dialog" aria-labelledby="help-title" closedby="any">
     <h1 id="help-title">Como Jogar</h1>
     <ul class="help-list">
-      <li><strong>Mover &amp; Desviar:</strong> Use as <strong>setas</strong> (<kbd>↑</kbd> <kbd>↓</kbd> <kbd>←</kbd> <kbd>→</kbd>) para desviar de naves/mísseis e coletar cápsulas de bônus.</li>
-      <li><strong>Letras Atingidas Legíveis:</strong> Quando o Sentinela ou um Míssil por Letra acerta uma letra no meio da palavra (ex.: <code>i</code> em <code>vida</code>), a palavra continua exibida inteira com o <code>i</code> <em>escurecido</em> para você não se perder na leitura!</li>
-      <li><strong>Sentinela Evolutivo (<code>🛰️</code>):</strong> Pressione <kbd>Delete</kbd> para ativar 2 drones autônomos. Eles <strong>aprendem</strong> com cada letra que você digita e cada nave que destroem (IA NV 1 a NV 5), ganhando mais precisão, cadência e munição!</li>
-      <li><strong>Defesa 360° em Átomos (<code>⚛️</code>) &amp; Force Pod (<kbd>Shift</kbd>):</strong> Átomos defendem todos os lados; Force Pod bloqueia mísseis e usa cristais <code>R/B/Y</code>.</li>
-      <li><strong>Convergência (Onda 20+):</strong> Naves convergem em uma 2ª palavra rendendo 5–15 vidas; Chefes rendem 20–45 vidas conforme o tamanho das palavras.</li>
-      <li><strong>Digitação Rápida → Proteção + Eco Global (15s):</strong> Ao digitar muito rápido em sequência, você ganha <strong>+1 Proteção Externa</strong> e ativa o <em>Eco Global</em> por <strong>15 segundos</strong>: cada letra digitada (ex.: <code>a</code>) acerta <strong>TODOS os "a"s visíveis na tela</strong> de uma só vez!</li>
-      <li><strong>Evolução da Nave:</strong> A cada onda sua nave evolui de forma (5 chassis completos) e aumenta o raio de impacto dos tiros.</li>
-      <li><strong>Controles:</strong> <kbd>F2</kbd> Postura Tática • <kbd>Delete</kbd> Sentinela • <kbd>Backspace</kbd> Especial (3+ Acum.) • <kbd>Enter</kbd> Wave Beam • <kbd>Espaço</kbd> EMP • <kbd>Shift</kbd> Force Pod • <kbd>F11</kbd> Tela Cheia • <kbd>Esc</kbd> Pausa.</li>
+      <li><strong>Segunda Nave Aliada (Onda 10+ • <kbd>F3</kbd>):</strong> Ao chegar na <strong>Onda 10</strong>, você desbloqueia uma 2ª nave com o <strong>mesmo desempenho e armas</strong> que você! Ela ataca <em>outros inimigos</em> e coleta cápsulas, enviando <strong>todos os pontos, forças, escudos e energia para você</strong>.</li>
+      <li><strong>Arsenal Expandido (<kbd>F4</kbd>):</strong> Alterne entre <strong>5 sistemas de armas</strong>: Padrão (Evolução NV 1–10), <strong>⚡ Arco Tesla</strong> (raios em cadeia), <strong>🔫 Railgun</strong> (feixe perfurante), <strong>🚀 Enxame</strong> (micromísseis extras) e <strong>🌀 Vórtice</strong> (puxa e desacelera inimigos).</li>
+      <li><strong>Salvar &amp; Continuar Partida:</strong> O jogo salva automaticamente a cada onda e ao pausar, ou manualmente em <strong>💾 Salvar</strong>. Retome de onde parou pelo botão <strong>Continuar Jogo Salvo</strong> no menu!</li>
+      <li><strong>Amplificador de Som até 300%:</strong> Em <strong>🔊 Som 300%</strong>, aumente Volume Geral, Efeitos e Música até 300% com compressor inteligente — ideal para PCs com som baixo.</li>
+      <li><strong>Nave 3D &amp; Milhões de Cores:</strong> Escolha entre 12 paletas (incluindo Prismática) ou defina suas próprias cores RGB em <strong>🎨 +Cores &amp; 3D</strong>.</li>
+      <li><strong>Mover &amp; Desviar:</strong> Use as <strong>setas</strong> (<kbd>↑</kbd> <kbd>↓</kbd> <kbd>←</kbd> <kbd>→</kbd>) para desviar e coletar bônus.</li>
+      <li><strong>Controles:</strong> <kbd>F3</kbd> Nave Aliada (Onda 10+) • <kbd>F4</kbd> Trocar Arma • <kbd>F2</kbd> Postura • <kbd>Delete</kbd> Sentinela • <kbd>Backspace</kbd> Especial • <kbd>Enter</kbd> Wave Beam • <kbd>Espaço</kbd> EMP • <kbd>Shift</kbd> Force Pod • <kbd>Esc</kbd> Pausa/Salvar.</li>
     </ul>
     <form method="dialog" class="dialog-actions">
       <button type="submit" value="close" class="btn-primary" autofocus>Entendi</button>
+    </form>
+  </dialog>
+
+  <!-- Diálogo: Personalizar Cores e 3D -->
+  <dialog id="colors-dialog" class="game-dialog" aria-labelledby="colors-title" closedby="any">
+    <h1 id="colors-title">Nave 3D &amp; Personalização de Cores</h1>
+    <p class="dialog-copy">Escolha entre 12 paletas prontas ou misture qualquer cor RGB para o casco, detalhes neon e cabine da sua nave 3D.</p>
+
+    <div class="colors-preset-grid" id="colors-preset-grid" role="group" aria-label="Paletas de cores da nave"></div>
+
+    <div class="custom-color-panel">
+      <div class="color-picker-row">
+        <label for="color-hull">Casco Principal</label>
+        <input type="color" id="color-hull" value="#94a3b8">
+      </div>
+      <div class="color-picker-row">
+        <label for="color-accent">Neon / Detalhes</label>
+        <input type="color" id="color-accent" value="#38f2ff">
+      </div>
+      <div class="color-picker-row">
+        <label for="color-canopy">Cabine / Motor</label>
+        <input type="color" id="color-canopy" value="#0ea5e9">
+      </div>
+      <div class="color-picker-row">
+        <label for="wingman-color-mode">Cor da Nave Aliada (Onda 10+)</label>
+        <select id="wingman-color-mode" class="game-select">
+          <option value="complement">Complementar (Contraste)</option>
+          <option value="mirror">Espelho (Mesma Cor)</option>
+          <option value="gold">Ouro Imperial</option>
+        </select>
+      </div>
+      <div class="color-picker-row">
+        <label for="toggle-3d-check">Renderização da Nave em 3D</label>
+        <input type="checkbox" id="toggle-3d-check" checked>
+      </div>
+    </div>
+
+    <form method="dialog" class="dialog-actions">
+      <button type="button" class="btn-ghost" id="btn-apply-custom-colors">Aplicar RGB Livre</button>
+      <button type="submit" value="close" class="btn-primary" autofocus>Concluir</button>
     </form>
   </dialog>
 
@@ -266,22 +330,44 @@
     </form>
   </dialog>
 
-  <!-- Diálogo: Trilha Sonora Personalizada (MP3 Local + YouTube OST) -->
+  <!-- Diálogo: Amplificador de Som (até 300%) & Trilha Sonora -->
   <dialog id="music-dialog" class="game-dialog" aria-labelledby="music-title" closedby="any">
-    <h1 id="music-title">Trilha Sonora Personalizada</h1>
-    <p class="dialog-copy">Escolha um arquivo de áudio do seu computador (<strong>.mp3, .wav, .ogg</strong>) para tocar em loop dentro do jogo, ou abra a OST oficial do R-Type III no YouTube (silenciando automaticamente a música interna e mantendo os efeitos sonoros).</p>
+    <h1 id="music-title">Amplificador de Som (300%) &amp; Trilha</h1>
+    <p class="dialog-copy">Aumente o volume até <strong>300%</strong> com compressor inteligente anti-distorção (ideal para PCs com som baixo) ou carregue sua música <strong>.mp3 / .wav / .ogg</strong>.</p>
 
     <div class="music-panel">
+      <div class="volume-row">
+        <label for="master-volume">🔊 Geral / Boost:</label>
+        <input type="range" id="master-volume" class="boost-slider" min="0" max="300" step="5" value="150" aria-valuetext="150%">
+        <span class="vol-readout" id="master-volume-val">150%</span>
+      </div>
+      <div class="volume-row">
+        <label for="sfx-volume">💥 Efeitos (SFX):</label>
+        <input type="range" id="sfx-volume" class="boost-slider" min="0" max="300" step="5" value="125" aria-valuetext="125%">
+        <span class="vol-readout" id="sfx-volume-val">125%</span>
+      </div>
+      <div class="volume-row">
+        <label for="music-volume">🎵 Música / Trilha:</label>
+        <input type="range" id="music-volume" class="boost-slider" min="0" max="300" step="5" value="90" aria-valuetext="90%">
+        <span class="vol-readout" id="music-volume-val">90%</span>
+      </div>
+
+      <div class="music-quick-actions">
+        <button type="button" class="btn-secondary" id="btn-test-sound">
+          🔔 Testar Som
+        </button>
+        <button type="button" class="btn-secondary" id="btn-boost-max">
+          🚀 Turbo 250%
+        </button>
+      </div>
+
+      <hr class="dialog-sep">
+
       <label class="file-upload-label" for="music-file-input">
         📂 Carregar arquivo MP3 / WAV / OGG do PC
       </label>
       <input type="file" id="music-file-input" accept="audio/*" hidden>
-      <p class="dialog-copy" id="music-file-status">Trilha ativa: Synthwave 16-bit interna</p>
-
-      <div class="volume-row">
-        <label for="music-volume">Volume da Trilha:</label>
-        <input type="range" id="music-volume" min="0" max="100" value="65">
-      </div>
+      <p class="dialog-copy" id="music-file-status">Trilha ativa: Synthwave 16-bit HD interna</p>
 
       <div class="music-quick-actions">
         <button type="button" class="btn-secondary" id="btn-open-yt-ost">
@@ -301,9 +387,9 @@
   <!-- Diálogo: Palavras Customizadas -->
   <dialog id="custom-words-dialog" class="game-dialog" aria-labelledby="custom-words-title" closedby="any">
     <h1 id="custom-words-title">Palavras Customizadas</h1>
-    <p class="dialog-copy">Cole suas próprias palavras (mínimo 8, separadas por linha ou vírgula) para treinar inglês, programação ou estudo. Deixe vazio para usar o dicionário de 1.014 palavras em português.</p>
+    <p class="dialog-copy">Cole suas próprias palavras (mínimo 8, separadas por linha ou vírgula) para treinar inglês, programação ou estudo. Deixe vazio para usar o motor linguístico de português vasto.</p>
     <textarea id="custom-words-input" class="custom-textarea" rows="6" placeholder="exemplo&#10;variável&#10;função&#10;algoritmo&#10;estrela&#10;galáxia&#10;planeta&#10;foguete"></textarea>
-    <p class="dialog-copy" id="custom-words-status">Usando banco padrão (1.014 palavras em português).</p>
+    <p class="dialog-copy" id="custom-words-status">Usando motor padrão de português vasto.</p>
     <form method="dialog" class="dialog-actions">
       <button type="submit" value="clear" class="btn-ghost">Restaurar Padrão</button>
       <button type="submit" value="save" class="btn-primary" autofocus>Salvar Palavras</button>
@@ -313,9 +399,10 @@
   <!-- Diálogo: Pausa -->
   <dialog id="pause-dialog" class="game-dialog" aria-labelledby="pause-title">
     <h1 id="pause-title">Missão Pausada</h1>
-    <p class="dialog-copy">Respire fundo, piloto. Suas defesas estão em modo de espera.</p>
+    <p class="dialog-copy" id="pause-save-status">Seu progresso foi salvo automaticamente. Você pode continuar agora ou retomar depois no Menu Inicial.</p>
     <form method="dialog" class="dialog-actions">
       <button type="submit" value="resume" class="btn-primary" autofocus>Continuar</button>
+      <button type="button" class="btn-secondary" id="btn-pause-save">💾 Salvar Agora</button>
       <button type="submit" value="restart" class="btn-secondary">Reiniciar</button>
       <button type="submit" value="menu" class="btn-ghost">Menu Inicial</button>
     </form>

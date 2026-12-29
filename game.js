@@ -1,6 +1,17 @@
 (() => {
-  const { normalizeText, normalizeChar, pickWord, resetSession, setCustomWords, getCustomWordsCount } = window.ZTypeWords;
+  const {
+    normalizeText,
+    normalizeChar,
+    pickWord,
+    resetSession,
+    setCustomWords,
+    getCustomWordsCount,
+    generateProceduralSector,
+    generateBossTitle,
+    getStats
+  } = window.ZTypeWords;
   const AudioFX = window.ZTypeAudio;
+  const Ship3D = window.ZTypeShip3D;
 
   // Elementos do DOM
   const canvas = document.getElementById('game-canvas');
@@ -9,17 +20,28 @@
   const startScreen = document.getElementById('start-screen');
   const startHighscoreEl = document.getElementById('start-highscore');
   const btnStart = document.getElementById('btn-start');
+  const btnContinueSaved = document.getElementById('btn-continue-saved');
   const btnStartBot = document.getElementById('btn-start-bot');
   const btnRanking = document.getElementById('btn-ranking');
   const btnCustomWords = document.getElementById('btn-custom-words');
   const btnMusicDialog = document.getElementById('btn-music-dialog');
   const btnMusicDialogHud = document.getElementById('btn-music-dialog-hud');
   const btnHelp = document.getElementById('btn-help');
+  const btnOpenColors = document.getElementById('btn-open-colors');
+  const btnColorsHud = document.getElementById('btn-colors-hud');
+  const btnToggle3D = document.getElementById('btn-toggle-3d');
+  const btnSaveGame = document.getElementById('btn-save-game');
+  const btnPauseSave = document.getElementById('btn-pause-save');
+  const pauseSaveStatus = document.getElementById('pause-save-status');
+  const startVocabInfo = document.getElementById('start-vocab-info');
   const diffButtons = document.querySelectorAll('.diff-btn');
   const gameModeButtons = document.querySelectorAll('.gamemode-btn');
   const forceButtons = document.querySelectorAll('.force-btn');
   const mutatorButtons = document.querySelectorAll('.mut-btn');
-  const skinButtons = document.querySelectorAll('.skin-btn');
+  const skinButtons = document.querySelectorAll('.skin-btn[data-skin]');
+
+  const btnWingman = document.getElementById('btn-wingman');
+  const btnWeaponMode = document.getElementById('btn-weapon-mode');
 
   const hudScore = document.getElementById('hud-score');
   const hudSectorLabel = document.getElementById('hud-sector-label');
@@ -75,9 +97,24 @@
   const musicDialog = document.getElementById('music-dialog');
   const musicFileInput = document.getElementById('music-file-input');
   const musicFileStatus = document.getElementById('music-file-status');
+  const masterVolumeInput = document.getElementById('master-volume');
+  const masterVolumeVal = document.getElementById('master-volume-val');
+  const sfxVolumeInput = document.getElementById('sfx-volume');
+  const sfxVolumeVal = document.getElementById('sfx-volume-val');
   const musicVolumeInput = document.getElementById('music-volume');
+  const musicVolumeVal = document.getElementById('music-volume-val');
+  const btnTestSound = document.getElementById('btn-test-sound');
+  const btnBoostMax = document.getElementById('btn-boost-max');
   const btnOpenYtOst = document.getElementById('btn-open-yt-ost');
   const btnResetSynth = document.getElementById('btn-reset-synth');
+  const colorsDialog = document.getElementById('colors-dialog');
+  const colorsPresetGrid = document.getElementById('colors-preset-grid');
+  const colorHullInput = document.getElementById('color-hull');
+  const colorAccentInput = document.getElementById('color-accent');
+  const colorCanopyInput = document.getElementById('color-canopy');
+  const wingmanColorModeSelect = document.getElementById('wingman-color-mode');
+  const toggle3DCheck = document.getElementById('toggle-3d-check');
+  const btnApplyCustomColors = document.getElementById('btn-apply-custom-colors');
   const pauseDialog = document.getElementById('pause-dialog');
   const gameoverDialog = document.getElementById('gameover-dialog');
   const gameoverRecordBadge = document.getElementById('gameover-record-badge');
@@ -152,18 +189,37 @@
   ];
 
   function getSector(waveNum) {
-    const idx = Math.floor((waveNum - 1) / 5) % SECTORS.length;
-    return SECTORS[idx];
+    const idx = Math.floor((waveNum - 1) / 5);
+    if (typeof generateProceduralSector === 'function') {
+      return generateProceduralSector(idx);
+    }
+    return SECTORS[idx % SECTORS.length];
   }
 
-  // Níveis de evolução de armamento conforme PONTUAÇÃO e TEMPO DE TELA
+  // Níveis de evolução de armamento (10 patamares + evolução infinita por onda!)
   const WEAPON_TIERS = [
     { level: 1, minScore: 0, minTime: 0, fastScore: 0, name: 'LASER PADRÃO', beams: 1, color: '#38f2ff', width: 2.6, knockbackMult: 1.0, splash: false, autoZap: 0, scoreMult: 1.0 },
     { level: 2, minScore: 1500, minTime: 25, fastScore: 4000, name: 'CANHÕES DUPLOS', beams: 2, color: '#38f2ff', width: 2.8, knockbackMult: 1.3, splash: false, autoZap: 0, scoreMult: 1.05 },
     { level: 3, minScore: 4500, minTime: 60, fastScore: 10000, name: 'PLASMA TRIPLO', beams: 3, color: '#34d399', width: 3.0, knockbackMult: 1.6, splash: true, autoZap: 0, scoreMult: 1.1 },
     { level: 4, minScore: 10000, minTime: 110, fastScore: 22000, name: 'RAIOS DE ÍON', beams: 3, color: '#c084fc', width: 3.6, knockbackMult: 1.9, splash: true, autoZap: 1, scoreMult: 1.15 },
-    { level: 5, minScore: 20000, minTime: 170, fastScore: 40000, name: 'HIPERNOVA', beams: 4, color: '#ff9f1c', width: 4.0, knockbackMult: 2.2, splash: true, autoZap: 2, scoreMult: 1.25 }
+    { level: 5, minScore: 20000, minTime: 170, fastScore: 40000, name: 'HIPERNOVA', beams: 4, color: '#ff9f1c', width: 4.0, knockbackMult: 2.2, splash: true, autoZap: 2, scoreMult: 1.25 },
+    { level: 6, minScore: 35000, minTime: 230, fastScore: 65000, name: 'TEMPESTADE TESLA', beams: 4, color: '#38bdf8', width: 4.3, knockbackMult: 2.4, splash: true, autoZap: 2, scoreMult: 1.35 },
+    { level: 7, minScore: 55000, minTime: 300, fastScore: 95000, name: 'RAILGUN QUÂNTICO', beams: 4, color: '#f43f5e', width: 4.6, knockbackMult: 2.6, splash: true, autoZap: 3, scoreMult: 1.45 },
+    { level: 8, minScore: 80000, minTime: 380, fastScore: 140000, name: 'SINGULARIDADE', beams: 5, color: '#a855f7', width: 5.0, knockbackMult: 2.8, splash: true, autoZap: 3, scoreMult: 1.55 },
+    { level: 9, minScore: 120000, minTime: 460, fastScore: 200000, name: 'SUPERNOVA ÔMEGA', beams: 5, color: '#fde047', width: 5.4, knockbackMult: 3.0, splash: true, autoZap: 4, scoreMult: 1.70 },
+    { level: 10, minScore: 180000, minTime: 560, fastScore: 300000, name: 'MATRIZ INFINITA', beams: 6, color: '#34d399', width: 5.8, knockbackMult: 3.2, splash: true, autoZap: 5, scoreMult: 1.85 }
   ];
+
+  // Sistemas de Armas Especiais alternáveis (Atalho: F4)
+  const WEAPON_MODES = {
+    standard: { id: 'standard', label: '⚔️ Padrão', color: '#38f2ff', desc: 'Feixes múltiplos balanceados' },
+    tesla:    { id: 'tesla',    label: '⚡ Arco Tesla', color: '#38bdf8', desc: 'Salta raios elétricos em cadeia para 2 inimigos próximos' },
+    railgun:  { id: 'railgun',  label: '🔫 Railgun', color: '#f43f5e', desc: 'Feixe perfurante que atravessa toda a tela' },
+    swarm:    { id: 'swarm',    label: '🚀 Enxame', color: '#facc15', desc: 'Dispara micromísseis teleguiados extras' },
+    vortex:   { id: 'vortex',   label: '🌀 Vórtice', color: '#c084fc', desc: 'Pulso gravitacional que puxa e desacelera inimigos' }
+  };
+  const WEAPON_MODE_ORDER = ['standard', 'tesla', 'railgun', 'swarm', 'vortex'];
+  let activeWeaponMode = 'standard';
 
   function getCurrentWeaponTier() {
     let base = WEAPON_TIERS[0];
@@ -247,12 +303,55 @@
   }
 
   const SKINS = {
-    cyan: { hull1: '#475569', hull2: '#f8fafc', canopy1: '#7dd3fc', canopy2: '#0284c7', accent: '#38f2ff' },
-    phoenix: { hull1: '#7c2d12', hull2: '#fef08a', canopy1: '#fde047', canopy2: '#ea580c', accent: '#ff9f1c' },
-    crimson: { hull1: '#4c0519', hull2: '#fecdd3', canopy1: '#fda4af', canopy2: '#be123c', accent: '#ff3b6b' },
-    emerald: { hull1: '#064e3b', hull2: '#d1fae5', canopy1: '#6ee7b7', canopy2: '#059669', accent: '#34d399' }
+    cyan:     { hull1: '#475569', hull2: '#f8fafc', canopy1: '#7dd3fc', canopy2: '#0284c7', accent: '#38f2ff' },
+    phoenix:  { hull1: '#7c2d12', hull2: '#fef08a', canopy1: '#fde047', canopy2: '#ea580c', accent: '#ff9f1c' },
+    crimson:  { hull1: '#4c0519', hull2: '#fecdd3', canopy1: '#fda4af', canopy2: '#be123c', accent: '#ff3b6b' },
+    emerald:  { hull1: '#064e3b', hull2: '#d1fae5', canopy1: '#6ee7b7', canopy2: '#059669', accent: '#34d399' },
+    amethyst: { hull1: '#3b0764', hull2: '#f3e8ff', canopy1: '#d8b4fe', canopy2: '#7e22ce', accent: '#c084fc' },
+    gold:     { hull1: '#713f12', hull2: '#fef9c3', canopy1: '#fde047', canopy2: '#ca8a04', accent: '#facc15' },
+    obsidian: { hull1: '#0f172a', hull2: '#475569', canopy1: '#67e8f9', canopy2: '#0891b2', accent: '#22d3ee' },
+    arctic:   { hull1: '#64748b', hull2: '#ffffff', canopy1: '#bae6fd', canopy2: '#0284c7', accent: '#7dd3fc' },
+    plasma:   { hull1: '#831843', hull2: '#fce7f3', canopy1: '#f9a8d4', canopy2: '#db2777', accent: '#ec4899' },
+    cobalt:   { hull1: '#1e3a8a', hull2: '#dbeafe', canopy1: '#93c5fd', canopy2: '#2563eb', accent: '#60a5fa' },
+    venom:    { hull1: '#365314', hull2: '#ecfccb', canopy1: '#bef264', canopy2: '#65a30d', accent: '#a3e635' },
+    prism:    { hull1: '#312e81', hull2: '#e0f2fe', canopy1: '#fde047', canopy2: '#c084fc', accent: '#38f2ff' }
   };
-  let selectedSkin = 'cyan';
+
+  const VISUAL_PREFS_KEY = 'ztype_br_visual_prefs_v1';
+  const SAVE_GAME_KEY = 'ztype_br_save_v1';
+
+  function loadVisualPrefs() {
+    try {
+      const raw = localStorage.getItem(VISUAL_PREFS_KEY);
+      if (raw) return JSON.parse(raw);
+    } catch {}
+    return {};
+  }
+
+  const savedVisual = loadVisualPrefs();
+  let selectedSkin = savedVisual.skin && SKINS[savedVisual.skin] ? savedVisual.skin : 'cyan';
+  let render3D = savedVisual.render3D !== undefined ? Boolean(savedVisual.render3D) : true;
+  let wingmanColorMode = savedVisual.wingmanColorMode || 'complement';
+  let customColors = {
+    useCustom: Boolean(savedVisual.customColors?.useCustom),
+    hull: savedVisual.customColors?.hull || '#94a3b8',
+    accent: savedVisual.customColors?.accent || '#38f2ff',
+    canopy: savedVisual.customColors?.canopy || '#0ea5e9'
+  };
+
+  function saveVisualPrefs() {
+    try {
+      localStorage.setItem(
+        VISUAL_PREFS_KEY,
+        JSON.stringify({
+          skin: selectedSkin,
+          render3D,
+          wingmanColorMode,
+          customColors
+        })
+      );
+    } catch {}
+  }
 
   function loadLeaderboard() {
     try {
@@ -322,10 +421,27 @@
 
   let state = 'menu'; // 'menu' | 'playing' | 'paused' | 'gameover'
   let difficulty = 'medium';
-  let playMode = 'campaign'; // 'campaign' | 'endless'
+  let playMode = 'endless'; // 'campaign' | 'endless'
   let selectedForce = 'round';
   let stance = 'balanced'; // 'balanced' | 'overdrive' | 'surgical'
   const mutators = { missiles: false, noatoms: false, earlyconv: false };
+
+  // Segunda Nave Aliada (Desbloqueada SOMENTE na Onda 10, ativada pelo atalho F3)
+  // Tem o MESMO desempenho/armas do jogador, ataca OUTROS inimigos e transfere TODAS as forças e pontos para o jogador!
+  const WINGMAN_UNLOCK_WAVE = 10;
+  const wingman = {
+    active: false,
+    x: 0,
+    y: 0,
+    vx: 0,
+    vy: 0,
+    angle: -Math.PI / 2,
+    targetAngle: -Math.PI / 2,
+    recoil: 0,
+    fireTimer: 0,
+    targetEnemy: null,
+    unlockedNotified: false
+  };
 
   const STANCES = {
     balanced: { label: '⚖️ Equilibrado', scoreMult: 1.0, beamMult: 1.0, enemySpeedMult: 1.0, missDamage: 0, perfectBonus: 1.0 },
@@ -834,6 +950,18 @@
     waveBanner.hidden = false;
     waveBannerTimer = isBossWave ? 2.6 : 2.0;
 
+    // Desbloqueio da Segunda Nave Aliada na Onda 10 (ativada pelo atalho F3)
+    if (waveNum >= WINGMAN_UNLOCK_WAVE && !wingman.unlockedNotified) {
+      wingman.unlockedNotified = true;
+      AudioFX.playUpgrade();
+      spawnFloatingText(
+        player.x,
+        player.y - 102,
+        '🚀 NAVE ALIADA DESBLOQUEADA! Pressione F3 para ativar!',
+        '#38f2ff'
+      );
+    }
+
     if (isBossWave) {
       AudioFX.playBossWarning();
       AudioFX.startBGM('boss');
@@ -842,7 +970,279 @@
     }
     if (waveNum >= 10) unlockMedal('survivor');
 
+    saveGameState(true);
     updateHUD();
+  }
+
+  function saveGameState(silent = false) {
+    if (state !== 'playing' && state !== 'paused') return false;
+    try {
+      const payload = {
+        version: 1,
+        savedAt: Date.now(),
+        difficulty,
+        playMode,
+        selectedForce,
+        stance,
+        mutators: { ...mutators },
+        activeWeaponMode,
+        score,
+        wave,
+        combo,
+        bestCombo,
+        kills,
+        wordsCompleted,
+        perfectStreak,
+        empCharges,
+        beamCharge,
+        correctKeys,
+        totalKeys,
+        activePlayTime,
+        campaignCleared,
+        player: {
+          life: player.life,
+          outerShield: player.outerShield,
+          atoms: player.atoms,
+          weaponAcc: player.weaponAcc,
+          weaponLevel: player.weaponLevel
+        },
+        forcePod: {
+          type: forcePod.type,
+          crystal: forcePod.crystal
+        },
+        sentinel: {
+          charges: sentinel.charges,
+          learnXP: sentinel.learnXP,
+          iqLevel: sentinel.iqLevel
+        },
+        wingman: {
+          active: wingman.active && wave >= WINGMAN_UNLOCK_WAVE,
+          unlockedNotified: wingman.unlockedNotified
+        }
+      };
+      localStorage.setItem(SAVE_GAME_KEY, JSON.stringify(payload));
+      refreshSavedGameButton();
+      if (!silent) {
+        AudioFX.playPickup();
+        spawnFloatingText(player.x, player.y - 88, `💾 JOGO SALVO — ONDA ${String(wave).padStart(2, '0')}!`, '#34d399');
+        if (pauseSaveStatus) {
+          pauseSaveStatus.textContent = `Jogo salvo na Onda ${String(wave).padStart(2, '0')} (${score.toLocaleString('pt-BR')} pts).`;
+        }
+      }
+      return true;
+    } catch {
+      return false;
+    }
+  }
+
+  function loadSavedGameData() {
+    try {
+      const raw = localStorage.getItem(SAVE_GAME_KEY);
+      if (!raw) return null;
+      const data = JSON.parse(raw);
+      if (!data || typeof data.wave !== 'number' || data.wave < 1) return null;
+      return data;
+    } catch {
+      return null;
+    }
+  }
+
+  function refreshSavedGameButton() {
+    if (!btnContinueSaved) return;
+    const saved = loadSavedGameData();
+    if (saved) {
+      btnContinueSaved.hidden = false;
+      btnContinueSaved.textContent = `▶ Continuar Salvo (Onda ${String(saved.wave).padStart(2, '0')} • ${Number(saved.score || 0).toLocaleString('pt-BR')} pts)`;
+    } else {
+      btnContinueSaved.hidden = true;
+    }
+  }
+
+  function resumeSavedGame() {
+    const saved = loadSavedGameData();
+    if (!saved) {
+      startGame();
+      return;
+    }
+
+    difficulty = DIFFICULTIES[saved.difficulty] ? saved.difficulty : 'medium';
+    playMode = saved.playMode === 'campaign' ? 'campaign' : 'endless';
+    selectedForce = FORCE_STYLES[saved.selectedForce] ? saved.selectedForce : 'round';
+    stance = STANCES[saved.stance] ? saved.stance : 'balanced';
+    mutators.missiles = Boolean(saved.mutators?.missiles);
+    mutators.noatoms = Boolean(saved.mutators?.noatoms);
+    mutators.earlyconv = Boolean(saved.mutators?.earlyconv);
+    activeWeaponMode = WEAPON_MODES[saved.activeWeaponMode] ? saved.activeWeaponMode : 'standard';
+
+    // Sincroniza botões do menu com estado restaurado
+    diffButtons.forEach((b) => b.classList.toggle('active', b.dataset.diff === difficulty));
+    gameModeButtons.forEach((b) => b.classList.toggle('active', b.dataset.gamemode === playMode));
+    forceButtons.forEach((b) => b.classList.toggle('active', b.dataset.force === selectedForce));
+    mutatorButtons.forEach((b) => b.classList.toggle('active', Boolean(mutators[b.dataset.mut])));
+
+    if (typeof resetSession === 'function') resetSession();
+    enemies = [];
+    lasers = [];
+    playerMissiles = [];
+    waveBeams = [];
+    reboundBolts = [];
+    bossLasers = [];
+    pickups = [];
+    particles = [];
+    shockwaves = [];
+    floatingTexts = [];
+    lockedEnemy = null;
+    pickupDropTimer = 8;
+    treasureTimer = 22;
+    meteorTimer = 17;
+    missedLetters = {};
+    clearMovementKeys();
+
+    score = Number(saved.score || 0);
+    wave = Math.max(1, Number(saved.wave || 1));
+    combo = Number(saved.combo || 0);
+    bestCombo = Number(saved.bestCombo || 0);
+    kills = Number(saved.kills || 0);
+    wordsCompleted = Number(saved.wordsCompleted || 0);
+    perfectStreak = Number(saved.perfectStreak || 0);
+    empCharges = Number(saved.empCharges ?? 1);
+    beamCharge = Number(saved.beamCharge || 0);
+    correctKeys = Number(saved.correctKeys || 0);
+    totalKeys = Number(saved.totalKeys || 0);
+    activePlayTime = Number(saved.activePlayTime || 0);
+    campaignCleared = Boolean(saved.campaignCleared);
+    shakeTime = 0;
+
+    player.x = width / 2;
+    player.y = height - 66;
+    player.vx = 0;
+    player.vy = 0;
+    player.angle = -Math.PI / 2;
+    player.targetAngle = -Math.PI / 2;
+    player.recoil = 0;
+    player.life = Math.max(20, Number(saved.player?.life || DIFFICULTIES[difficulty].startLife));
+    player.outerShield = Number(saved.player?.outerShield || 0);
+    player.atoms = Number(saved.player?.atoms ?? 3);
+    player.weaponAcc = Number(saved.player?.weaponAcc || 0);
+    player.weaponLevel = Math.max(1, Number(saved.player?.weaponLevel || wave));
+
+    forcePod.type = FORCE_STYLES[saved.forcePod?.type] ? saved.forcePod.type : selectedForce;
+    forcePod.crystal = saved.forcePod?.crystal || 'none';
+    forcePod.attached = true;
+    forcePod.vx = 0;
+    forcePod.vy = 0;
+    forcePod.x = width / 2;
+    forcePod.y = height - 110;
+
+    sentinel.charges = Number(saved.sentinel?.charges ?? 1);
+    sentinel.activeAmmo = 0;
+    sentinel.fireTimer = 0;
+    sentinel.learnXP = Number(saved.sentinel?.learnXP || 0);
+    sentinel.iqLevel = Number(saved.sentinel?.iqLevel || 1);
+
+    wingman.active = Boolean(saved.wingman?.active) && wave >= WINGMAN_UNLOCK_WAVE;
+    wingman.unlockedNotified = Boolean(saved.wingman?.unlockedNotified) || wave >= WINGMAN_UNLOCK_WAVE;
+    wingman.x = Math.min(width - 48, player.x + 88);
+    wingman.y = player.y + 8;
+    wingman.vx = 0;
+    wingman.vy = 0;
+    wingman.angle = -Math.PI / 2;
+    wingman.targetAngle = -Math.PI / 2;
+    wingman.recoil = 0;
+    wingman.fireTimer = 0;
+    wingman.targetEnemy = null;
+
+    botMode = false;
+    botTypeTimer = 0;
+    recentHitTimes = [];
+    letterEchoTimer = 0;
+    letterEchoCooldown = 0;
+
+    bossHud.hidden = true;
+    startScreen.hidden = true;
+    state = 'playing';
+    startWave(wave);
+    spawnFloatingText(player.x, player.y - 72, `▶ PARTIDA RETOMADA • ONDA ${String(wave).padStart(2, '0')}!`, '#34d399');
+    updateHUD();
+  }
+
+  function toggleWingman() {
+    if (state !== 'playing') return;
+    if (wave < WINGMAN_UNLOCK_WAVE) {
+      AudioFX.playMiss();
+      spawnFloatingText(
+        player.x,
+        player.y - 76,
+        `🔒 NAVE ALIADA DISPONÍVEL NA ONDA ${WINGMAN_UNLOCK_WAVE}!`,
+        '#ff9f1c'
+      );
+      return;
+    }
+    wingman.active = !wingman.active;
+    if (wingman.active) {
+      wingman.x = Math.max(44, Math.min(width - 44, player.x + (player.x > width / 2 ? -88 : 88)));
+      wingman.y = player.y + 6;
+      wingman.vx = 0;
+      wingman.vy = 0;
+      wingman.targetEnemy = null;
+      AudioFX.playUpgrade();
+      spawnFloatingText(player.x, player.y - 84, '🚀 NAVE ALIADA ATIVADA! (Forças e pts pra você)', '#38f2ff');
+    } else {
+      wingman.targetEnemy = null;
+      AudioFX.playForceToggle();
+      spawnFloatingText(player.x, player.y - 68, '🚀 NAVE ALIADA EM ESPERA', '#93a7c8');
+    }
+    updateHUD();
+  }
+
+  function cycleWeaponMode() {
+    if (state !== 'playing') return;
+    const idx = WEAPON_MODE_ORDER.indexOf(activeWeaponMode);
+    activeWeaponMode = WEAPON_MODE_ORDER[(idx + 1) % WEAPON_MODE_ORDER.length];
+    const info = WEAPON_MODES[activeWeaponMode];
+    AudioFX.playForceToggle();
+    spawnFloatingText(player.x, player.y - 76, `ARMA: ${info.label}`, info.color);
+    updateHUD();
+  }
+
+  function collectPickupForPlayer(p, collectorLabel = '') {
+    const suffix = collectorLabel ? ` (${collectorLabel})` : '';
+    if (p.type === 'shield') {
+      grantOuterShield(1, `BÔNUS COLETADO${suffix}`);
+    } else if (p.type === 'life') {
+      player.life += 25;
+      AudioFX.playPickup();
+      spawnFloatingText(p.x, p.y - 10, `+25 ❤️ BÔNUS${suffix}`, '#34d399');
+    } else if (p.type === 'emp') {
+      empCharges = Math.min(3, empCharges + 1);
+      AudioFX.playPickup();
+      spawnFloatingText(p.x, p.y - 10, `+1 ⚡ EMP${suffix}`, '#ff9f1c');
+    } else if (p.type === 'atom') {
+      player.atoms = Math.min(12, player.atoms + 2);
+      AudioFX.playShieldGain();
+      spawnFloatingText(p.x, p.y - 12, `+2 ⚛️ ATIVADOR ATÔMICO!${suffix}`, '#38f2ff');
+    } else if (p.type === 'accumulator') {
+      player.weaponAcc++;
+      beamCharge = Math.min(100, beamCharge + 35);
+      AudioFX.playUpgrade();
+      spawnFloatingText(p.x, p.y - 12, `+1 🔋 ACUMULADOR!${suffix}`, '#facc15');
+    } else if (p.type === 'sentinel') {
+      sentinel.charges = Math.min(sentinel.maxCharges, sentinel.charges + 1);
+      AudioFX.playUpgrade();
+      spawnFloatingText(p.x, p.y - 12, `+1 🛰️ SENTINELA!${suffix}`, '#34d399');
+    } else if (p.type === 'crystal_red') {
+      forcePod.crystal = 'red';
+      AudioFX.playUpgrade();
+      spawnFloatingText(p.x, p.y - 12, `CRISTAL VERMELHO: LASER!${suffix}`, '#f43f5e');
+    } else if (p.type === 'crystal_blue') {
+      forcePod.crystal = 'blue';
+      AudioFX.playUpgrade();
+      spawnFloatingText(p.x, p.y - 12, `CRISTAL AZUL: RICOCHETE!${suffix}`, '#38bdf8');
+    } else if (p.type === 'crystal_yellow') {
+      forcePod.crystal = 'yellow';
+      AudioFX.playUpgrade();
+      spawnFloatingText(p.x, p.y - 12, `CRISTAL AMARELO: TELEGUIADO!${suffix}`, '#facc15');
+    }
   }
 
   function startGame() {
@@ -904,6 +1304,17 @@
     sentinel.fireTimer = 0;
     sentinel.learnXP = 0;
     sentinel.iqLevel = 1;
+    wingman.active = false;
+    wingman.unlockedNotified = false;
+    wingman.x = Math.min(width - 48, width / 2 + 88);
+    wingman.y = height - 60;
+    wingman.vx = 0;
+    wingman.vy = 0;
+    wingman.angle = -Math.PI / 2;
+    wingman.targetAngle = -Math.PI / 2;
+    wingman.recoil = 0;
+    wingman.fireTimer = 0;
+    wingman.targetEnemy = null;
     campaignCleared = false;
     botTypeTimer = 0;
     recentHitTimes = [];
@@ -1173,6 +1584,7 @@
     waveBanner.hidden = true;
     bossHud.hidden = true;
     startHighscoreEl.textContent = highScore.toLocaleString('pt-BR');
+    refreshSavedGameButton();
     startScreen.hidden = false;
     btnStart.focus();
   }
@@ -1361,6 +1773,23 @@
     btnBot.classList.toggle('active', botMode);
     btnStance.textContent = STANCES[stance].label;
 
+    if (btnWingman) {
+      const unlocked = wave >= WINGMAN_UNLOCK_WAVE;
+      btnWingman.classList.toggle('unlocked', unlocked && !wingman.active);
+      btnWingman.classList.toggle('active', unlocked && wingman.active);
+      if (!unlocked) {
+        btnWingman.textContent = `🔒 Aliada (O${WINGMAN_UNLOCK_WAVE})`;
+      } else {
+        btnWingman.textContent = wingman.active ? '🚀 Aliada: ON (F3)' : '🚀 Aliada: OFF (F3)';
+      }
+    }
+    if (btnWeaponMode) {
+      btnWeaponMode.textContent = WEAPON_MODES[activeWeaponMode].label;
+    }
+    if (btnToggle3D) {
+      btnToggle3D.textContent = render3D ? '🧊 3D: ON' : '📐 2D: ON';
+    }
+
     const beamPct = Math.min(100, Math.round(beamCharge));
     beamHudFill.style.width = `${beamPct}%`;
     beamHudFill.classList.toggle('ready', beamPct >= 100);
@@ -1375,7 +1804,10 @@
     const activeBoss = enemies.find((e) => e.type === 'boss');
     if (activeBoss && state === 'playing') {
       bossHud.hidden = false;
-      bossHudTitle.textContent = `NAVE-MÃE • SETOR 0${sector.num}`;
+      bossHudTitle.textContent =
+        typeof generateBossTitle === 'function'
+          ? `${generateBossTitle(wave)} • SETOR ${String(sector.num).padStart(2, '0')}`
+          : `NAVE-MÃE • SETOR 0${sector.num}`;
       bossHudPhases.textContent = `${activeBoss.phasesRemaining} / ${activeBoss.phasesTotal}`;
       const hpPct = Math.round((activeBoss.phasesRemaining / activeBoss.phasesTotal) * 100);
       bossBarFill.style.width = `${hpPct}%`;
@@ -1432,17 +1864,18 @@
     });
   }
 
-  function fireLaserAt(enemy, lethal) {
+  function fireLaserAt(enemy, lethal, sourceShip = player) {
     const tier = getCurrentWeaponTier();
     const acc = totalKeys > 0 ? (correctKeys / totalKeys) * 100 : 100;
     const precisionFocus = acc >= 95 && totalKeys >= 10;
-    const dx = enemy.x - player.x;
-    const dy = enemy.y - player.y;
-    player.targetAngle = Math.atan2(dy, dx);
-    player.recoil = 5 + tier.level * 0.9;
+    const modeInfo = WEAPON_MODES[activeWeaponMode] || WEAPON_MODES.standard;
+    const dx = enemy.x - sourceShip.x;
+    const dy = enemy.y - sourceShip.y;
+    sourceShip.targetAngle = Math.atan2(dy, dx);
+    sourceShip.recoil = 5 + Math.min(6, tier.level * 0.7);
 
-    const perpX = -Math.sin(player.targetAngle);
-    const perpY = Math.cos(player.targetAngle);
+    const perpX = -Math.sin(sourceShip.targetAngle);
+    const perpY = Math.cos(sourceShip.targetAngle);
     const beamOffsets =
       tier.beams === 1
         ? [0]
@@ -1450,22 +1883,138 @@
           ? [-7, 7]
           : tier.beams === 3
             ? [-11, 0, 11]
-            : [-14, -5, 5, 14];
+            : tier.beams === 4
+              ? [-14, -5, 5, 14]
+              : [-16, -8, 0, 8, 16];
+
+    const beamColor = activeWeaponMode === 'standard' ? (lethal ? '#ff9f1c' : tier.color) : modeInfo.color;
 
     for (const offset of beamOffsets) {
-      const muzzleX = player.x + Math.cos(player.targetAngle) * 20 + perpX * offset;
-      const muzzleY = player.y + Math.sin(player.targetAngle) * 20 + perpY * offset;
+      const muzzleX = sourceShip.x + Math.cos(sourceShip.targetAngle) * 20 + perpX * offset;
+      const muzzleY = sourceShip.y + Math.sin(sourceShip.targetAngle) * 20 + perpY * offset;
       lasers.push({
         x: muzzleX,
         y: muzzleY,
         targetX: enemy.x + perpX * (offset * (precisionFocus ? 0.08 : 0.25)),
         targetY: enemy.y + perpY * (offset * (precisionFocus ? 0.08 : 0.25)),
-        life: 0.14 + tier.level * 0.01,
-        maxLife: 0.14 + tier.level * 0.01,
+        life: 0.14 + Math.min(0.08, tier.level * 0.01),
+        maxLife: 0.14 + Math.min(0.08, tier.level * 0.01),
         width: lethal ? tier.width + 1 : tier.width,
-        color: lethal ? '#ff9f1c' : tier.color,
+        color: beamColor,
         precisionCore: precisionFocus
       });
+    }
+
+    // Efeitos especiais dos 4 novos sistemas de armas (Atalho F4) — tanto Jogador quanto Nave Aliada!
+    if (activeWeaponMode === 'tesla') {
+      // Arco Tesla: salta raios elétricos em cadeia para até 2 inimigos próximos!
+      const chainTargets = enemies
+        .filter((e) => e.id !== enemy.id && !e._destroyed && isEnemyVisible(e, false))
+        .sort((a, b) => Math.hypot(a.x - enemy.x, a.y - enemy.y) - Math.hypot(b.x - enemy.x, b.y - enemy.y))
+        .slice(0, 2);
+      let prevX = enemy.x;
+      let prevY = enemy.y;
+      for (const ct of chainTargets) {
+        if (Math.hypot(ct.x - prevX, ct.y - prevY) <= 230) {
+          lasers.push({
+            x: prevX,
+            y: prevY,
+            targetX: ct.x,
+            targetY: ct.y,
+            life: 0.19,
+            maxLife: 0.19,
+            width: 3.2,
+            color: '#7dd3fc',
+            precisionCore: true
+          });
+          ct.hitFlash = 0.18;
+          if (ct.type === 'missile') {
+            completeEnemyWord(ct);
+          } else {
+            const idx = getNextUnhitIndex(ct);
+            if (idx >= 0 && countUnhitLetters(ct) > 1) {
+              ct.hitMask[idx] = true;
+            }
+          }
+          prevX = ct.x;
+          prevY = ct.y;
+        }
+      }
+    } else if (activeWeaponMode === 'railgun') {
+      // Canhão Railgun: feixe perfurante estendido até a borda da tela atravessando todos na linha!
+      const dist = Math.hypot(dx, dy) || 1;
+      const ux = dx / dist;
+      const uy = dy / dist;
+      const farX = sourceShip.x + ux * Math.max(width, height);
+      const farY = sourceShip.y + uy * Math.max(width, height);
+      lasers.push({
+        x: sourceShip.x + ux * 18,
+        y: sourceShip.y + uy * 18,
+        targetX: farX,
+        targetY: farY,
+        life: 0.22,
+        maxLife: 0.22,
+        width: 5.5,
+        color: '#f43f5e',
+        precisionCore: true
+      });
+      for (const other of [...enemies]) {
+        if (other.id === enemy.id || other._destroyed || !isEnemyVisible(other, false)) continue;
+        const ox = other.x - sourceShip.x;
+        const oy = other.y - sourceShip.y;
+        const proj = ox * ux + oy * uy;
+        if (proj > 0) {
+          const perpDist = Math.abs(ox * -uy + oy * ux);
+          if (perpDist <= other.radius + 20) {
+            other.hitFlash = 0.2;
+            const idx = getNextUnhitIndex(other);
+            if (idx >= 0) {
+              other.hitMask[idx] = true;
+              if (countUnhitLetters(other) <= 0) completeEnemyWord(other);
+            }
+          }
+        }
+      }
+    } else if (activeWeaponMode === 'swarm') {
+      // Enxame de Mísseis: lança micromíssil extra em outro alvo visível!
+      const alt = enemies
+        .filter((e) => e.id !== enemy.id && !e._destroyed && isEnemyVisible(e, false))
+        .sort((a, b) => b.y - a.y)[0];
+      if (alt) {
+        const idx = getNextUnhitIndex(alt);
+        if (idx >= 0) {
+          playerMissiles.push({
+            x: sourceShip.x + (Math.random() < 0.5 ? -18 : 18),
+            y: sourceShip.y - 8,
+            vx: (Math.random() - 0.5) * 180,
+            vy: -320,
+            target: alt,
+            absIdx: idx,
+            life: 2.2
+          });
+        }
+      }
+    } else if (activeWeaponMode === 'vortex') {
+      // Vórtice Gravitacional: puxa e desacelera inimigos próximos ao ponto de impacto!
+      if (shockwaves.length < 36) {
+        shockwaves.push({
+          x: enemy.x,
+          y: enemy.y,
+          radius: 12,
+          maxRadius: 115,
+          alpha: 0.7,
+          color: '#c084fc'
+        });
+      }
+      for (const near of enemies) {
+        if (near.id === enemy.id || near._destroyed || near.type === 'boss') continue;
+        const d = Math.hypot(near.x - enemy.x, near.y - enemy.y);
+        if (d > 8 && d <= 155) {
+          near.x += ((enemy.x - near.x) / d) * 14;
+          near.y = Math.max(20, near.y - 10);
+          near.hitFlash = Math.max(near.hitFlash, 0.14);
+        }
+      }
     }
 
     const sparkCount = 5 + tier.level * 2;
@@ -1970,8 +2519,8 @@
     enemy.typedCount++;
     const wordFinished = countUnhitLetters(enemy) <= 0;
 
-    fireLaserAt(enemy, wordFinished);
-    AudioFX.playLaser(combo);
+    fireLaserAt(enemy, wordFinished, player);
+    AudioFX.playLaser(combo, activeWeaponMode, 0);
 
     if (wordFinished) {
       completeEnemyWord(enemy);
@@ -2212,49 +2761,125 @@
       }
 
       if (pdist < 34) {
-        if (p.type === 'shield') {
-          grantOuterShield(1, 'BÔNUS COLETADO');
-        } else if (p.type === 'life') {
-          player.life += 25;
-          AudioFX.playPickup();
-          spawnFloatingText(p.x, p.y - 10, '+25 ❤️ BÔNUS', '#34d399');
-        } else if (p.type === 'emp') {
-          empCharges = Math.min(3, empCharges + 1);
-          AudioFX.playPickup();
-          spawnFloatingText(p.x, p.y - 10, '+1 ⚡ EMP', '#ff9f1c');
-        } else if (p.type === 'atom') {
-          player.atoms = Math.min(12, player.atoms + 2);
-          AudioFX.playShieldGain();
-          spawnFloatingText(p.x, p.y - 12, '+2 ⚛️ ATIVADOR ATÔMICO!', '#38f2ff');
-        } else if (p.type === 'accumulator') {
-          player.weaponAcc++;
-          beamCharge = Math.min(100, beamCharge + 35);
-          AudioFX.playUpgrade();
-          spawnFloatingText(p.x, p.y - 12, '+1 🔋 ACUMULADOR DE ARMAS!', '#facc15');
-        } else if (p.type === 'sentinel') {
-          sentinel.charges = Math.min(sentinel.maxCharges, sentinel.charges + 1);
-          AudioFX.playUpgrade();
-          spawnFloatingText(p.x, p.y - 12, '+1 🛰️ DRONE SENTINELA!', '#34d399');
-        } else if (p.type === 'crystal_red') {
-          forcePod.crystal = 'red';
-          AudioFX.playUpgrade();
-          spawnFloatingText(p.x, p.y - 12, 'CRISTAL VERMELHO: LASER!', '#f43f5e');
-        } else if (p.type === 'crystal_blue') {
-          forcePod.crystal = 'blue';
-          AudioFX.playUpgrade();
-          spawnFloatingText(p.x, p.y - 12, 'CRISTAL AZUL: RICOCHETE!', '#38bdf8');
-        } else if (p.type === 'crystal_yellow') {
-          forcePod.crystal = 'yellow';
-          AudioFX.playUpgrade();
-          spawnFloatingText(p.x, p.y - 12, 'CRISTAL AMARELO: TELEGUIADO!', '#facc15');
-        }
+        collectPickupForPlayer(p);
         pickups.splice(i, 1);
         updateHUD();
         continue;
       }
 
+      // A Segunda Nave Aliada também coleta cápsulas e transfere TODAS as forças para o jogador!
+      if (wingman.active && wave >= WINGMAN_UNLOCK_WAVE) {
+        const wdx = wingman.x - p.x;
+        const wdy = wingman.y - p.y;
+        const wdist = Math.hypot(wdx, wdy) || 1;
+        if (wdist < 95) {
+          p.x += (wdx / wdist) * 260 * dt;
+          p.y += (wdy / wdist) * 260 * dt;
+        }
+        if (wdist < 36) {
+          collectPickupForPlayer(p, 'ALIADA');
+          pickups.splice(i, 1);
+          updateHUD();
+          continue;
+        }
+      }
+
       if (p.y > height + 30) {
         pickups.splice(i, 1);
+      }
+    }
+
+    // --- SEGUNDA NAVE ALIADA (Desbloqueada na Onda 10 • Atalho F3) ---
+    // Mesmo desempenho/evolução/armas que o jogador, ataca OUTROS inimigos e transfere forças e pontos para o jogador!
+    if (wingman.active && wave >= WINGMAN_UNLOCK_WAVE) {
+      const wAngDiff = Math.atan2(
+        Math.sin(wingman.targetAngle - wingman.angle),
+        Math.cos(wingman.targetAngle - wingman.angle)
+      );
+      wingman.angle += wAngDiff * Math.min(1, dt * 18);
+      wingman.recoil = Math.max(0, wingman.recoil - dt * 28);
+
+      const visibleEnemies = enemies.filter((e) => !e._destroyed && isEnemyVisible(e, true));
+
+      // Posicionamento tático inteligente: cobre o flanco oposto ao jogador e busca cápsulas de bônus
+      let desiredX = player.x > width * 0.5 ? Math.max(70, player.x - 135) : Math.min(width - 70, player.x + 135);
+      let desiredY = Math.min(height - 54, Math.max(height * 0.38, player.y - 12));
+
+      const nearPickup = pickups
+        .filter((p) => p.y > 60 && p.y < height - 45)
+        .sort((a, b) => Math.hypot(a.x - wingman.x, a.y - wingman.y) - Math.hypot(b.x - wingman.x, b.y - wingman.y))[0];
+      if (nearPickup && Math.hypot(nearPickup.x - wingman.x, nearPickup.y - wingman.y) < 260) {
+        desiredX = nearPickup.x;
+        desiredY = Math.max(height * 0.35, nearPickup.y);
+      }
+
+      // Desvia de ameaças muito próximas
+      for (const e of visibleEnemies) {
+        const d = Math.hypot(e.x - wingman.x, e.y - wingman.y);
+        if (d < 115) {
+          desiredX += wingman.x >= e.x ? 95 : -95;
+          desiredY = Math.min(height - 48, desiredY + 45);
+          break;
+        }
+      }
+
+      const wMoveDx = desiredX - wingman.x;
+      const wMoveDy = desiredY - wingman.y;
+      const wMoveDist = Math.hypot(wMoveDx, wMoveDy) || 1;
+      const wSpeed = Math.min(350, wMoveDist * 4.5);
+      const targetVx = wMoveDist > 8 ? (wMoveDx / wMoveDist) * wSpeed : 0;
+      const targetVy = wMoveDist > 8 ? (wMoveDy / wMoveDist) * wSpeed : 0;
+      wingman.vx += (targetVx - wingman.vx) * Math.min(1, dt * 12);
+      wingman.vy += (targetVy - wingman.vy) * Math.min(1, dt * 12);
+      wingman.x = Math.max(36, Math.min(width - 36, wingman.x + wingman.vx * dt));
+      wingman.y = Math.max(Math.max(120, height * 0.22), Math.min(height - 44, wingman.y + wingman.vy * dt));
+
+      // Seleção de alvo: PRIORIZA inimigos DIFERENTES do alvo travado pelo jogador!
+      if (
+        wingman.targetEnemy &&
+        (wingman.targetEnemy._destroyed ||
+          !enemies.some((e) => e.id === wingman.targetEnemy.id) ||
+          !isEnemyVisible(wingman.targetEnemy, false) ||
+          (lockedEnemy && wingman.targetEnemy.id === lockedEnemy.id && visibleEnemies.length > 1))
+      ) {
+        wingman.targetEnemy = null;
+      }
+
+      if (!wingman.targetEnemy && visibleEnemies.length > 0) {
+        const others = lockedEnemy
+          ? visibleEnemies.filter((e) => e.id !== lockedEnemy.id)
+          : visibleEnemies;
+        const pool = others.length > 0 ? others : visibleEnemies;
+        pool.sort((a, b) => b.y - a.y);
+        wingman.targetEnemy = pool[0];
+      }
+
+      // Disparo com o MESMO desempenho/poder do jogador, creditando pontos e forças ao jogador
+      wingman.fireTimer -= dt;
+      if (wingman.fireTimer <= 0 && wingman.targetEnemy) {
+        const cadence = Math.max(0.11, 0.23 - Math.min(0.11, (player.weaponLevel - 1) * 0.01));
+        wingman.fireTimer = cadence;
+        const tgt = wingman.targetEnemy;
+        const nextIdx = getNextUnhitIndex(tgt);
+        if (nextIdx >= 0) {
+          tgt.hitMask[nextIdx] = true;
+          tgt.typedCount++;
+          combo++;
+          if (combo > bestCombo) bestCombo = combo;
+          addSentinelXP(1);
+
+          const finished = countUnhitLetters(tgt) <= 0;
+          fireLaserAt(tgt, finished, wingman);
+          const pan = Math.max(-0.7, Math.min(0.7, (wingman.x / Math.max(1, width)) * 2 - 1));
+          AudioFX.playWingmanLaser(combo, pan);
+
+          if (finished) {
+            completeEnemyWord(tgt);
+            wingman.targetEnemy = null;
+          } else {
+            updateHUD();
+          }
+        }
       }
     }
 
@@ -2996,9 +3621,12 @@
       drawEnemyShip(e, lockedEnemy && lockedEnemy.id === e.id);
     }
 
-    // Nave do jogador + Force Pod R-Type
+    // Nave do jogador + Segunda Nave Aliada (Onda 10+) + Force Pod R-Type
     if (state !== 'gameover') {
       drawForcePod();
+      if (wingman.active && wave >= WINGMAN_UNLOCK_WAVE) {
+        drawWingmanShip();
+      }
       drawPlayerShip();
     }
 
@@ -3217,6 +3845,27 @@
       player.weaponLevel >= 5 ? 3 :
       player.weaponLevel >= 3 ? 2 : 1;
 
+    // Renderização 3D em tempo real (Camada 3) — com fallback instantâneo para o 2D original se desativado!
+    if (render3D && Ship3D && typeof Ship3D.drawShip3D === 'function') {
+      Ship3D.drawShip3D(ctx, {
+        x: rx,
+        y: ry,
+        angle: player.angle,
+        vx: player.vx,
+        vy: player.vy,
+        shipForm,
+        skinId: selectedSkin,
+        customColors: customColors.useCustom ? customColors : null,
+        tierColor: tier.color,
+        echoActive: letterEchoTimer > 0,
+        beamReady: beamCharge >= 80,
+        isWingman: false,
+        time: activePlayTime
+      });
+      ctx.restore();
+      return;
+    }
+
     ctx.translate(rx, ry);
     ctx.rotate(player.angle + Math.PI / 2);
 
@@ -3350,6 +3999,76 @@
     ctx.ellipse(-1.2, -7.5, 1.4, 3.2, -0.1, 0, Math.PI * 2);
     ctx.fill();
 
+    ctx.restore();
+  }
+
+  function drawWingmanShip() {
+    ctx.save();
+    const tier = getCurrentWeaponTier();
+    const rx = wingman.x - Math.cos(wingman.angle) * wingman.recoil;
+    const ry = wingman.y - Math.sin(wingman.angle) * wingman.recoil;
+
+    // Linha sutil de mira da Nave Aliada ao alvo secundário
+    if (wingman.targetEnemy && !wingman.targetEnemy._destroyed) {
+      ctx.save();
+      ctx.strokeStyle = 'rgba(56, 242, 255, 0.24)';
+      ctx.lineWidth = 1.1;
+      ctx.setLineDash([4, 7]);
+      ctx.beginPath();
+      ctx.moveTo(wingman.x, wingman.y);
+      ctx.lineTo(wingman.targetEnemy.x, wingman.targetEnemy.y);
+      ctx.stroke();
+      ctx.restore();
+    }
+
+    // Halo de energia da Nave Aliada
+    ctx.beginPath();
+    ctx.arc(wingman.x, wingman.y, 24 + Math.sin(player.shieldPulse * 1.4) * 2, 0, Math.PI * 2);
+    ctx.strokeStyle = 'rgba(192, 132, 252, 0.45)';
+    ctx.lineWidth = 1.6;
+    ctx.stroke();
+
+    const shipForm =
+      player.weaponLevel >= 12 ? 5 :
+      player.weaponLevel >= 8 ? 4 :
+      player.weaponLevel >= 5 ? 3 :
+      player.weaponLevel >= 3 ? 2 : 1;
+
+    if (render3D && Ship3D && typeof Ship3D.drawShip3D === 'function') {
+      Ship3D.drawShip3D(ctx, {
+        x: rx,
+        y: ry,
+        angle: wingman.angle,
+        vx: wingman.vx,
+        vy: wingman.vy,
+        shipForm,
+        skinId: selectedSkin,
+        customColors: customColors.useCustom ? customColors : null,
+        tierColor: tier.color,
+        echoActive: letterEchoTimer > 0,
+        beamReady: false,
+        isWingman: true,
+        wingmanColorMode,
+        time: activePlayTime
+      });
+      ctx.restore();
+      return;
+    }
+
+    // Fallback 2D da Nave Aliada
+    ctx.translate(rx, ry);
+    ctx.rotate(wingman.angle + Math.PI / 2);
+    ctx.fillStyle = '#c084fc';
+    ctx.strokeStyle = '#38f2ff';
+    ctx.lineWidth = 1.8;
+    ctx.beginPath();
+    ctx.moveTo(0, -22);
+    ctx.lineTo(15, 13);
+    ctx.lineTo(0, 8);
+    ctx.lineTo(-15, 13);
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
     ctx.restore();
   }
 
@@ -3650,7 +4369,11 @@
   function openPause() {
     if (state !== 'playing') return;
     clearMovementKeys();
+    saveGameState(true);
     state = 'paused';
+    if (pauseSaveStatus) {
+      pauseSaveStatus.textContent = `Progresso salvo automaticamente na Onda ${String(wave).padStart(2, '0')} (${score.toLocaleString('pt-BR')} pts).`;
+    }
     pauseDialog.showModal();
   }
 
@@ -3693,10 +4416,180 @@
   });
 
   skinButtons.forEach((btn) => {
+    btn.classList.toggle('active', !customColors.useCustom && btn.dataset.skin === selectedSkin);
     btn.addEventListener('click', () => {
       selectedSkin = btn.dataset.skin;
+      customColors.useCustom = false;
+      saveVisualPrefs();
       skinButtons.forEach((b) => b.classList.toggle('active', b === btn));
+      syncColorsDialogUI();
     });
+  });
+
+  function syncSliderStyle(slider, readoutEl) {
+    if (!slider) return;
+    slider.style.setProperty('--attr-min', slider.min || 0);
+    slider.style.setProperty('--attr-max', slider.max || 300);
+    slider.style.setProperty('--control-value', slider.value);
+    slider.setAttribute('aria-valuetext', `${slider.value}%`);
+    if (readoutEl) readoutEl.textContent = `${slider.value}%`;
+  }
+
+  function initVolumeSliders() {
+    const mVal = Math.round((AudioFX.getMasterVolume ? AudioFX.getMasterVolume() : 1.5) * 100);
+    const sVal = Math.round((AudioFX.getSfxVolume ? AudioFX.getSfxVolume() : 1.25) * 100);
+    const muVal = Math.round((AudioFX.getMusicVolume ? AudioFX.getMusicVolume() : 0.9) * 100);
+
+    if (masterVolumeInput) {
+      masterVolumeInput.value = String(mVal);
+      syncSliderStyle(masterVolumeInput, masterVolumeVal);
+      masterVolumeInput.addEventListener('input', () => {
+        syncSliderStyle(masterVolumeInput, masterVolumeVal);
+        AudioFX.setMasterVolume?.(Number(masterVolumeInput.value) / 100);
+      });
+    }
+    if (sfxVolumeInput) {
+      sfxVolumeInput.value = String(sVal);
+      syncSliderStyle(sfxVolumeInput, sfxVolumeVal);
+      sfxVolumeInput.addEventListener('input', () => {
+        syncSliderStyle(sfxVolumeInput, sfxVolumeVal);
+        AudioFX.setSfxVolume?.(Number(sfxVolumeInput.value) / 100);
+      });
+    }
+    if (musicVolumeInput) {
+      musicVolumeInput.value = String(muVal);
+      syncSliderStyle(musicVolumeInput, musicVolumeVal);
+      musicVolumeInput.addEventListener('input', () => {
+        syncSliderStyle(musicVolumeInput, musicVolumeVal);
+        AudioFX.setMusicVolume?.(Number(musicVolumeInput.value) / 100);
+      });
+    }
+    btnTestSound?.addEventListener('click', () => {
+      AudioFX.playTestTone?.();
+    });
+    btnBoostMax?.addEventListener('click', () => {
+      if (masterVolumeInput) {
+        masterVolumeInput.value = '250';
+        syncSliderStyle(masterVolumeInput, masterVolumeVal);
+        AudioFX.setMasterVolume?.(2.5);
+      }
+      if (sfxVolumeInput) {
+        sfxVolumeInput.value = '220';
+        syncSliderStyle(sfxVolumeInput, sfxVolumeVal);
+        AudioFX.setSfxVolume?.(2.2);
+      }
+      AudioFX.playTestTone?.();
+    });
+  }
+
+  function syncColorsDialogUI() {
+    if (colorsPresetGrid) {
+      for (const b of colorsPresetGrid.querySelectorAll('.color-preset-btn')) {
+        b.classList.toggle('active', !customColors.useCustom && b.dataset.skin === selectedSkin);
+      }
+    }
+    if (colorHullInput) colorHullInput.value = customColors.hull;
+    if (colorAccentInput) colorAccentInput.value = customColors.accent;
+    if (colorCanopyInput) colorCanopyInput.value = customColors.canopy;
+    if (wingmanColorModeSelect) wingmanColorModeSelect.value = wingmanColorMode;
+    if (toggle3DCheck) toggle3DCheck.checked = render3D;
+  }
+
+  function initColorsDialog() {
+    if (colorsPresetGrid && Ship3D && Ship3D.PRESET_SKINS) {
+      colorsPresetGrid.innerHTML = '';
+      for (const [id, info] of Object.entries(Ship3D.PRESET_SKINS)) {
+        const b = document.createElement('button');
+        b.type = 'button';
+        b.className = 'color-preset-btn';
+        b.dataset.skin = id;
+        b.textContent = info.label;
+        b.addEventListener('click', () => {
+          selectedSkin = id;
+          customColors.useCustom = false;
+          customColors.hull = info.hull;
+          customColors.accent = info.accent;
+          customColors.canopy = info.canopy;
+          saveVisualPrefs();
+          skinButtons.forEach((sb) => sb.classList.toggle('active', sb.dataset.skin === id));
+          syncColorsDialogUI();
+        });
+        colorsPresetGrid.appendChild(b);
+      }
+    }
+
+    btnApplyCustomColors?.addEventListener('click', () => {
+      customColors = {
+        useCustom: true,
+        hull: colorHullInput?.value || '#94a3b8',
+        accent: colorAccentInput?.value || '#38f2ff',
+        canopy: colorCanopyInput?.value || '#0ea5e9'
+      };
+      saveVisualPrefs();
+      skinButtons.forEach((sb) => sb.classList.remove('active'));
+      syncColorsDialogUI();
+      if (state === 'playing') {
+        spawnFloatingText(player.x, player.y - 68, '🎨 CORES PERSONALIZADAS APLICADAS!', customColors.accent);
+      }
+    });
+
+    wingmanColorModeSelect?.addEventListener('change', () => {
+      wingmanColorMode = wingmanColorModeSelect.value;
+      saveVisualPrefs();
+    });
+
+    toggle3DCheck?.addEventListener('change', () => {
+      render3D = toggle3DCheck.checked;
+      saveVisualPrefs();
+      updateHUD();
+    });
+
+    const openColors = () => {
+      syncColorsDialogUI();
+      colorsDialog?.showModal();
+    };
+    btnOpenColors?.addEventListener('click', openColors);
+    btnColorsHud?.addEventListener('click', () => {
+      openColors();
+      btnColorsHud.blur();
+    });
+    colorsDialog?.addEventListener('close', () => {
+      colorsDialog.returnValue = '';
+    });
+
+    syncColorsDialogUI();
+  }
+
+  btnContinueSaved?.addEventListener('click', () => {
+    resumeSavedGame();
+  });
+
+  btnWingman?.addEventListener('click', () => {
+    toggleWingman();
+    btnWingman.blur();
+  });
+
+  btnWeaponMode?.addEventListener('click', () => {
+    cycleWeaponMode();
+    btnWeaponMode.blur();
+  });
+
+  btnSaveGame?.addEventListener('click', () => {
+    saveGameState(false);
+    btnSaveGame.blur();
+  });
+
+  btnPauseSave?.addEventListener('click', () => {
+    saveGameState(false);
+  });
+
+  btnToggle3D?.addEventListener('click', () => {
+    render3D = !render3D;
+    saveVisualPrefs();
+    if (toggle3DCheck) toggle3DCheck.checked = render3D;
+    spawnFloatingText(player.x, player.y - 68, render3D ? '🧊 MODO NAVE 3D ATIVADO!' : '📐 MODO NAVE 2D CLÁSSICO', '#38f2ff');
+    updateHUD();
+    btnToggle3D.blur();
   });
 
   btnMusic.addEventListener('click', () => {
@@ -3731,10 +4624,6 @@
       musicFileStatus.textContent = `Tocando trilha local: ${file.name}`;
       btnMusic.textContent = 'Música: ON';
     }
-  });
-
-  musicVolumeInput.addEventListener('input', (e) => {
-    AudioFX.setCustomVolume(Number(e.target.value) / 100);
   });
 
   btnOpenYtOst.addEventListener('click', () => {
@@ -3898,6 +4787,16 @@
         cycleStance();
         return;
       }
+      if (e.key === 'F3') {
+        e.preventDefault();
+        toggleWingman();
+        return;
+      }
+      if (e.key === 'F4') {
+        e.preventDefault();
+        cycleWeaponMode();
+        return;
+      }
       if (e.key === 'Delete' || e.key === 'Insert') {
         e.preventDefault();
         activateSentinel();
@@ -3956,6 +4855,13 @@
     requestAnimationFrame(loop);
   }
 
+  initVolumeSliders();
+  initColorsDialog();
+  refreshSavedGameButton();
+  if (startVocabInfo && typeof getStats === 'function') {
+    const st = getStats();
+    startVocabInfo.textContent = `${st.uniqueWords.toLocaleString('pt-BR')} formas em PT-BR • ${st.possibilitiesLabel} combinações`;
+  }
   resize();
   updateHUD();
   requestAnimationFrame(loop);

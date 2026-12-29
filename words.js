@@ -1,5 +1,6 @@
-// Banco expandido de palavras em português (850+ palavras) com sistema anti-repetição (deck embaralhado)
-// Exibidas com acentos e 'ç', mas aceitas na digitação com ou sem acento.
+// Motor Linguístico Português Vasto & Gerador Infinito para ZTYPE BR
+// Combina dicionário curado + morfologia autêntica do português (plurais, conjugações, advérbios, prefixos)
+// + gerador procedural de setores e chefes para 10.000.000+ possibilidades sem jamais zerar o jogo.
 window.ZTypeWords = (() => {
   function normalizeText(str) {
     return str
@@ -14,7 +15,7 @@ window.ZTypeWords = (() => {
   }
 
   // 2-3 letras (mísseis teleguiados)
-  const tiny = [
+  const baseTiny = [
     'luz', 'sol', 'céu', 'paz', 'voz', 'mar', 'som', 'cor', 'dor', 'lei',
     'rei', 'sul', 'fim', 'gás', 'íon', 'eco', 'asa', 'aro', 'fio', 'pó',
     'fé', 'nó', 'pé', 'chá', 'mão', 'pão', 'cão', 'não', 'são', 'vão',
@@ -22,52 +23,98 @@ window.ZTypeWords = (() => {
     'vez', 'lar', 'par', 'bar', 'tom', 'dom', 'bem', 'mal', 'sal', 'mel',
     'cal', 'gol', 'elo', 'ode', 'era', 'ira', 'oro', 'ato', 'uso', 'via',
     'rua', 'lua', 'nua', 'sua', 'tua', 'meu', 'teu', 'seu', 'dez', 'mil',
-    'cem', 'um', 'par', 'giz', 'noz', 'faz', 'diz', 'jaz', 'pôs', 'vê',
-    'dá', 'há', 'lá', 'cá', 'já', 'só', 'vó', 'vô', 'fã', 'sã', 'vã',
-    'oca', 'ola', 'uma', 'uns', 'bio', 'geo', 'neo', 'pro', 'sub', 'vip'
-  ].filter(w => w.length >= 2 && w.length <= 3);
+    'cem', 'giz', 'noz', 'faz', 'diz', 'jaz', 'pôs', 'vê', 'dá', 'há',
+    'lá', 'cá', 'já', 'só', 'vó', 'vô', 'fã', 'sã', 'vã', 'oca', 'ola',
+    'uma', 'uns', 'bio', 'geo', 'neo', 'pro', 'sub', 'vip', 'aço', 'ala',
+    'amo', 'ano', 'avo', 'baú', 'boi', 'bom', 'cia', 'céu', 'cru', 'dói',
+    'eco', 'eixo', 'ela', 'ele', 'ema', 'faz', 'fel', 'fia', 'fui', 'gel',
+    'gil', 'íon', 'jau', 'jus', 'lar', 'ler', 'lia', 'lót', 'mau', 'meu',
+    'mia', 'nau', 'nem', 'nós', 'oca', 'pia', 'põe', 'por', 'pus', 'que',
+    'ria', 'rim', 'rir', 'rol', 'rum', 'sai', 'ser', 'sim', 'sob', 'tal',
+    'tão', 'ter', 'tia', 'tio', 'toa', 'tri', 'uau', 'vai', 'vão', 'vem',
+    'ver', 'veu', 'vim', 'vir', 'vós', 'xô', 'zum'
+  ];
 
   // 4-5 letras (caças e interceptadores)
-  const short = [
+  const baseShort = [
     'nave', 'fogo', 'raio', 'luar', 'onda', 'mapa', 'rumo', 'anel', 'foco',
     'fúria', 'névoa', 'óbvio', 'átomo', 'éter', 'saída', 'visão', 'ação',
-    'chão', 'grão', 'leão', 'anão', 'maçã', 'caça', 'laço', 'aço', 'poço',
-    'moço', 'peça', 'taça', 'raça', 'força', 'dança', 'lança', 'onça',
-    'praça', 'graça', 'traço', 'braço', 'astro', 'pulso', 'laser', 'radar',
-    'motor', 'metal', 'rocha', 'vento', 'nuvem', 'chuva', 'neve', 'gelo',
-    'calor', 'vapor', 'brasa', 'chama', 'cinza', 'fumo', 'terra', 'mundo',
-    'globo', 'polo', 'norte', 'leste', 'oeste', 'linha', 'ponto', 'curva',
-    'plano', 'bloco', 'cubo', 'cone', 'arco', 'seta', 'alvo', 'tiro',
-    'golpe', 'salto', 'voo', 'giro', 'ritmo', 'tempo', 'hora', 'ciclo',
-    'fase', 'nível', 'grau', 'meta', 'rota', 'guia', 'sinal', 'aviso',
-    'torre', 'base', 'porto', 'cais', 'farol', 'ponte', 'muro', 'porta',
-    'chave', 'cofre', 'ouro', 'prata', 'ferro', 'cobre', 'zinco', 'vidro',
-    'fibra', 'cabo', 'rede', 'nodo', 'dados', 'texto', 'letra', 'frase',
-    'verso', 'livro', 'folha', 'pena', 'tinta', 'corvo', 'águia', 'tigre',
-    'lobo', 'urso', 'cobra', 'peixe', 'coral', 'algas', 'areia', 'ilha',
-    'costa', 'praia', 'monte', 'serra', 'vale', 'gruta', 'mata', 'selva',
-    'campo', 'flor', 'fruto', 'raiz', 'galho', 'seiva', 'musgo', 'bambu',
-    'cedro', 'pinho', 'palma', 'lírio', 'rosa', 'cravo', 'horta', 'pomar',
-    'noite', 'tarde', 'manhã', 'alba', 'ocaso', 'bruma', 'garoa', 'geada',
-    'vênus', 'marte', 'ópera', 'sonho', 'mente', 'alma', 'vida', 'sorte',
-    'fado', 'mito', 'lenda', 'herói', 'sábio', 'mago', 'nobre', 'líder',
-    'chefe', 'grupo', 'clã', 'tribo', 'amor', 'ouvir', 'falar', 'olhar',
-    'andar', 'voar', 'subir', 'cair', 'abrir', 'criar', 'viver', 'saber',
-    'poder', 'fazer', 'dizer', 'trair', 'gerar', 'girar', 'pular', 'tocar',
-    'jogar', 'lutar', 'guiar', 'curar', 'solar', 'lunar', 'veloz', 'feroz',
+    'chão', 'grão', 'leão', 'anão', 'maçã', 'caça', 'laço', 'poço', 'moço',
+    'peça', 'taça', 'raça', 'força', 'dança', 'lança', 'onça', 'praça',
+    'graça', 'traço', 'braço', 'astro', 'pulso', 'laser', 'radar', 'motor',
+    'metal', 'rocha', 'vento', 'nuvem', 'chuva', 'neve', 'gelo', 'calor',
+    'vapor', 'brasa', 'chama', 'cinza', 'fumo', 'terra', 'mundo', 'globo',
+    'polo', 'norte', 'leste', 'oeste', 'linha', 'ponto', 'curva', 'plano',
+    'bloco', 'cubo', 'cone', 'arco', 'seta', 'alvo', 'tiro', 'golpe',
+    'salto', 'voo', 'giro', 'ritmo', 'tempo', 'hora', 'ciclo', 'fase',
+    'nível', 'grau', 'meta', 'rota', 'guia', 'sinal', 'aviso', 'torre',
+    'base', 'porto', 'cais', 'farol', 'ponte', 'muro', 'porta', 'chave',
+    'cofre', 'ouro', 'prata', 'ferro', 'cobre', 'zinco', 'vidro', 'fibra',
+    'cabo', 'rede', 'nodo', 'dados', 'texto', 'letra', 'frase', 'verso',
+    'livro', 'folha', 'pena', 'tinta', 'corvo', 'águia', 'tigre', 'lobo',
+    'urso', 'cobra', 'peixe', 'coral', 'algas', 'areia', 'ilha', 'costa',
+    'praia', 'monte', 'serra', 'vale', 'gruta', 'mata', 'selva', 'campo',
+    'flor', 'fruto', 'raiz', 'galho', 'seiva', 'musgo', 'bambu', 'cedro',
+    'pinho', 'palma', 'lírio', 'rosa', 'cravo', 'horta', 'pomar', 'noite',
+    'tarde', 'manhã', 'alba', 'ocaso', 'bruma', 'garoa', 'geada', 'vênus',
+    'marte', 'ópera', 'sonho', 'mente', 'alma', 'vida', 'sorte', 'fado',
+    'mito', 'lenda', 'herói', 'sábio', 'mago', 'nobre', 'líder', 'chefe',
+    'grupo', 'clã', 'tribo', 'amor', 'solar', 'lunar', 'veloz', 'feroz',
     'audaz', 'capaz', 'sagaz', 'tenaz', 'feliz', 'dócil', 'fácil', 'ágeis',
-    'útil', 'sutil', 'civil', 'móvel', 'nível', 'túnel', 'papel', 'anel',
-    'farol', 'anzol', 'pinos', 'cubos', 'fases', 'ondas', 'raios', 'fogos',
-    'canto', 'danço', 'sopro', 'vento', 'limpo', 'claro', 'escuro', 'novo',
-    'velho', 'forte', 'fraco', 'largo', 'curto', 'longo', 'alto', 'baixo',
-    'cheio', 'vazio', 'calmo', 'bravo', 'manso', 'justo', 'certo', 'falso',
-    'pleno', 'denso', 'tenso', 'lento', 'breve', 'grave', 'suave', 'doce',
-    'azedo', 'salga', 'morno', 'frio', 'seco', 'úmido', 'verde', 'azul',
-    'roxo', 'preto', 'cinza', 'rubro', 'âmbar', 'prata', 'cromo', 'níveo'
-  ].filter(w => w.length >= 4 && w.length <= 5);
+    'útil', 'sutil', 'civil', 'móvel', 'túnel', 'papel', 'anzol', 'limpo',
+    'claro', 'escuro', 'novo', 'velho', 'forte', 'fraco', 'largo', 'curto',
+    'longo', 'alto', 'baixo', 'cheio', 'vazio', 'calmo', 'bravo', 'manso',
+    'justo', 'certo', 'falso', 'pleno', 'denso', 'tenso', 'lento', 'breve',
+    'grave', 'suave', 'doce', 'azedo', 'morno', 'frio', 'seco', 'úmido',
+    'verde', 'azul', 'roxo', 'preto', 'rubro', 'âmbar', 'cromo', 'níveo',
+    'abril', 'acaso', 'aceno', 'ágeis', 'agora', 'ajuda', 'álbum', 'além',
+    'algoz', 'aliás', 'altar', 'amado', 'amaro', 'amigo', 'amplo', 'anexo',
+    'anjo', 'antes', 'apelo', 'apoio', 'arado', 'arena', 'aroma', 'arte',
+    'área', 'árido', 'arma', 'árvore', 'atrás', 'átrio', 'atual', 'áudio',
+    'aura', 'autor', 'aviao', 'avião', 'áxio', 'azar', 'bacia', 'baile',
+    'baixa', 'balão', 'balsa', 'banca', 'banco', 'banda', 'bando', 'banho',
+    'barão', 'barba', 'barca', 'barco', 'barro', 'basta', 'batom', 'bazar',
+    'beijo', 'beira', 'belas', 'belga', 'bento', 'berço', 'berro', 'besta',
+    'bicho', 'biela', 'bingo', 'bioma', 'bispo', 'blusa', 'boate', 'boato',
+    'bocal', 'boina', 'bolha', 'bolsa', 'bolso', 'bomba', 'bonde', 'bônus',
+    'borda', 'bordo', 'borra', 'bossa', 'botão', 'brado', 'brava', 'brejo',
+    'briga', 'brisa', 'brito', 'broca', 'broto', 'bruxa', 'bruxo', 'bucal',
+    'bucha', 'bufão', 'bujão', 'bulbo', 'burro', 'busca', 'busto', 'caixa',
+    'calda', 'caldo', 'calha', 'calma', 'calmo', 'calva', 'cama', 'camas',
+    'canal', 'canil', 'canja', 'canoa', 'cansa', 'canto', 'capaz', 'capim',
+    'caput', 'carga', 'cargo', 'carne', 'carpa', 'carro', 'carta', 'casal',
+    'casca', 'casco', 'caspa', 'casta', 'cauda', 'caule', 'causa', 'cauto',
+    'cavar', 'cegar', 'ceifa', 'celta', 'censo', 'cento', 'cerca', 'cerco',
+    'cerne', 'cerro', 'certa', 'cervo', 'cesta', 'cesto', 'cetim', 'cetro',
+    'chaga', 'chale', 'chapa', 'chata', 'chato', 'cheia', 'cheio', 'chita',
+    'chope', 'choro', 'chova', 'chove', 'chulo', 'chute', 'cibra', 'cídio',
+    'cifra', 'cilio', 'cílio', 'cinta', 'cinto', 'circo', 'círio', 'cisão',
+    'cisne', 'cisto', 'citar', 'ciúme', 'clara', 'claro', 'clave', 'clero',
+    'clima', 'clipe', 'clone', 'cloro', 'clube', 'coala', 'cobra', 'coçar',
+    'cocho', 'coesa', 'coeso', 'coifa', 'coisa', 'coito', 'colar', 'colhe',
+    'colmo', 'cólon', 'comum', 'conde', 'conta', 'conto', 'copas', 'cópia',
+    'coque', 'corda', 'corja', 'corno', 'coroa', 'corpo', 'corra', 'corre',
+    'corso', 'corta', 'corte', 'corvo', 'coser', 'cosmo', 'cospe', 'costa',
+    'cotar', 'coube', 'couro', 'couve', 'covil', 'coxa', 'cozer', 'crase',
+    'crato', 'crava', 'cravo', 'credo', 'creme', 'crepe', 'criar', 'crime',
+    'crina', 'crise', 'crivo', 'croma', 'cruel', 'cruza', 'cúbia', 'cubos',
+    'cueca', 'cuíca', 'culpa', 'culta', 'culto', 'cume', 'cunha', 'cunho',
+    'cupim', 'cupom', 'curar', 'cúria', 'curso', 'curta', 'curto', 'curva',
+    'curvo', 'cuspe', 'custa', 'custo', 'cútis', 'dália', 'damas', 'danar',
+    'dando', 'danos', 'dardo', 'datar', 'debil', 'débil', 'dédal', 'dedão',
+    'dedos', 'deita', 'deixa', 'deles', 'delta', 'demão', 'densa', 'denso',
+    'dente', 'depor', 'deram', 'derby', 'derme', 'desde', 'despe', 'desta',
+    'deste', 'deter', 'deusa', 'dever', 'devir', 'diabo', 'dicas', 'dieta',
+    'digna', 'digno', 'diodo', 'dique', 'dizer', 'doada', 'doado', 'dobro',
+    'docas', 'dócil', 'dogma', 'doido', 'dólar', 'domar', 'donas', 'donde',
+    'donos', 'dopar', 'dores', 'dorme', 'dorso', 'dosar', 'doses', 'dotar',
+    'dourar', 'douta', 'douto', 'draga', 'drama', 'dreno', 'drive', 'droga',
+    'drupa', 'duais', 'dublê', 'ducha', 'duelo', 'dueto', 'dunas', 'dúbio',
+    'dupla', 'duplo', 'duque', 'durão', 'durar', 'durma', 'dúzia'
+  ];
 
   // 6-8 letras (cruzadores e naves principais)
-  const medium = [
+  const baseMedium = [
     'planeta', 'cometa', 'galáxia', 'órbita', 'foguete', 'estrela', 'sistema',
     'energia', 'escudo', 'painel', 'turbina', 'míssil', 'canhão', 'cristal',
     'silêncio', 'mistério', 'memória', 'história', 'vitória', 'glória',
@@ -80,49 +127,108 @@ window.ZTypeWords = (() => {
     'reflexão', 'espaço', 'universo', 'eclipse', 'meteoro', 'satélite',
     'cápsula', 'comando', 'controle', 'bússola', 'antena', 'circuito',
     'bateria', 'reator', 'plasma', 'fóton', 'próton', 'nêutron', 'elétron',
-    'quântica', 'matéria', 'gravitar', 'impulso', 'propelir', 'decolar',
-    'pousar', 'flutuar', 'navegar', 'explorar', 'descobrir', 'avançar',
-    'proteger', 'defender', 'disparar', 'acertar', 'destruir', 'superar',
-    'vencer', 'brilhar', 'pulsar', 'vibrar', 'ressoar', 'ecoar', 'acelerar',
-    'desviar', 'escapar', 'resistir', 'persistir', 'existir', 'floresta',
+    'quântica', 'matéria', 'gravitar', 'impulso', 'propelir', 'floresta',
     'montanha', 'cascata', 'deserto', 'geleira', 'savana', 'planície',
     'pântano', 'estuário', 'alvorada', 'neblina', 'granizo', 'ciclone',
     'tsunami', 'avalanche', 'erosão', 'mineral', 'diamante', 'esmeralda',
     'safira', 'quartzo', 'granito', 'mármore', 'basalto', 'titânio',
     'alumínio', 'carbono', 'oxigênio', 'hélio', 'neônio', 'argônio',
     'silício', 'fósforo', 'enxofre', 'potássio', 'teclado', 'monitor',
-    'arquivo', 'código', 'variável', 'funções', 'módulo', 'pacote',
-    'servidor', 'cliente', 'browser', 'janela', 'botão', 'cursor',
-    'ponteiro', 'imagem', 'gráfico', 'textura', 'sombra', 'espelho',
-    'prisma', 'espectro', 'formato', 'modelo', 'padrão', 'harmonia',
-    'melodia', 'sinfonia', 'acorde', 'timbre', 'volume', 'silhueta',
-    'pintura', 'desenho', 'esboço', 'retrato', 'paisagem', 'cenário',
-    'teatro', 'cinema', 'poesia', 'romance', 'crônica', 'capítulo',
-    'símbolo', 'abismo', 'aliança', 'alquimia', 'amuleto', 'âncora',
-    'apogeu', 'aquário', 'araçá', 'armadura', 'arsenal', 'artefato',
-    'atalho', 'atitude', 'aurora', 'aventura', 'balanço', 'bandeira',
-    'barreira', 'batalha', 'blindado', 'bloqueio', 'bravura', 'cadência',
-    'calibre', 'camada', 'câmera', 'campanha', 'caravana', 'cascavel',
-    'castelo', 'catálogo', 'caverna', 'centauro', 'cérebro', 'chaminé',
-    'cilindro', 'cinturão', 'cidadela', 'clareira', 'colina', 'colônia',
-    'combate', 'compacto', 'compasso', 'condutor', 'conflito', 'conjunto',
-    'consolo', 'contato', 'contexto', 'contorno', 'corrente', 'cortina',
-    'cruzador', 'cúpula', 'curioso', 'defensor', 'densidade', 'despertar',
-    'detalhe', 'diálogo', 'dinâmica', 'distante', 'domínio', 'dragão',
-    'duração', 'ecologia', 'edifício', 'efêmero', 'elemento', 'elevador',
-    'emblema', 'emissário', 'empírico', 'encanto', 'enigma', 'entidade',
-    'epopeia', 'equinócio', 'escada', 'esfera', 'esforço', 'espiral',
-    'essência', 'estática', 'estrada', 'estreito', 'eterno', 'euforia',
-    'evolução', 'exatidão', 'exército', 'expansão', 'extremo', 'fábrica',
-    'fachada', 'faíscas', 'falcão', 'fantasia', 'fascínio', 'fenômeno',
-    'ferragem', 'festival', 'fidelidade', 'filosofia', 'firmeza', 'flâmula',
-    'flecha', 'formação', 'fortaleza', 'fórmula', 'fração', 'fragata',
-    'fronteira', 'fulgor', 'fundação', 'garantia', 'garganta', 'gerador',
-    'gigante', 'girassol', 'glaciar', 'guardião', 'guerreiro', 'habitante'
-  ].filter(w => w.length >= 6 && w.length <= 8);
+    'arquivo', 'código', 'variável', 'módulo', 'pacote', 'servidor',
+    'cliente', 'janela', 'botão', 'cursor', 'ponteiro', 'imagem', 'gráfico',
+    'textura', 'sombra', 'espelho', 'prisma', 'espectro', 'formato', 'modelo',
+    'padrão', 'harmonia', 'melodia', 'sinfonia', 'acorde', 'timbre', 'volume',
+    'silhueta', 'pintura', 'desenho', 'esboço', 'retrato', 'paisagem', 'cenário',
+    'teatro', 'cinema', 'poesia', 'romance', 'crônica', 'capítulo', 'símbolo',
+    'abismo', 'aliança', 'alquimia', 'amuleto', 'âncora', 'apogeu', 'aquário',
+    'araçá', 'armadura', 'arsenal', 'artefato', 'atalho', 'atitude', 'aurora',
+    'aventura', 'balanço', 'bandeira', 'barreira', 'batalha', 'blindado',
+    'bloqueio', 'bravura', 'cadência', 'calibre', 'camada', 'câmera', 'campanha',
+    'caravana', 'cascavel', 'castelo', 'catálogo', 'caverna', 'centauro',
+    'cérebro', 'chaminé', 'cilindro', 'cinturão', 'cidadela', 'clareira',
+    'colina', 'colônia', 'combate', 'compacto', 'compasso', 'condutor',
+    'conflito', 'conjunto', 'consolo', 'contato', 'contexto', 'contorno',
+    'corrente', 'cortina', 'cruzador', 'cúpula', 'curioso', 'defensor',
+    'densidade', 'despertar', 'detalhe', 'diálogo', 'dinâmica', 'distante',
+    'domínio', 'dragão', 'duração', 'ecologia', 'edifício', 'efêmero',
+    'elemento', 'elevador', 'emblema', 'emissário', 'empírico', 'encanto',
+    'enigma', 'entidade', 'epopeia', 'equinócio', 'escada', 'esfera',
+    'esforço', 'espiral', 'essência', 'estática', 'estrada', 'estreito',
+    'eterno', 'euforia', 'evolução', 'exatidão', 'exército', 'expansão',
+    'extremo', 'fábrica', 'fachada', 'faíscas', 'falcão', 'fantasia',
+    'fascínio', 'fenômeno', 'ferragem', 'festival', 'fidelidade', 'filosofia',
+    'firmeza', 'flâmula', 'flecha', 'formação', 'fortaleza', 'fórmula',
+    'fração', 'fragata', 'fronteira', 'fulgor', 'fundação', 'garantia',
+    'garganta', 'gerador', 'gigante', 'girassol', 'glaciar', 'guardião',
+    'guerreiro', 'habitante', 'horizonte', 'impacto', 'império', 'incêndio',
+    'infinito', 'instante', 'intenso', 'inverno', 'irradiar', 'labirinto',
+    'lanterna', 'legado', 'liberdade', 'limiar', 'linhagem', 'lucidez',
+    'luminoso', 'magnético', 'majestade', 'maravilha', 'marinho', 'máscara',
+    'meditação', 'mercurial', 'metálico', 'meteórico', 'milagre', 'miragem',
+    'monólito', 'mosaico', 'muralha', 'nebuloso', 'nômade', 'noturno',
+    'novidade', 'núcleo', 'obediência', 'obelisco', 'objetivo', 'obsidiana',
+    'ocidente', 'odisseia', 'oficina', 'olimpíada', 'operador', 'oráculo',
+    'orbe', 'orbital', 'orgulho', 'oriente', 'origem', 'orquestra', 'ousadia',
+    'outono', 'oxidação', 'palácio', 'pântano', 'paradoxo', 'paralelo',
+    'parceiro', 'passado', 'pássaro', 'patrulha', 'pavilhão', 'pedestal',
+    'pelotão', 'pêndulo', 'penumbra', 'percurso', 'perfume', 'perigeu',
+    'perigo', 'perpétuo', 'pioneiro', 'pirâmide', 'planalto', 'planície',
+    'platina', 'plenitude', 'poente', 'polar', 'polígono', 'ponteiro',
+    'portal', 'potência', 'pradaria', 'precipício', 'predador', 'prelúdio',
+    'presença', 'prestígio', 'primavera', 'príncipe', 'princípio', 'proeza',
+    'profecia', 'profundo', 'programa', 'projeto', 'promessa', 'propósito',
+    'protetor', 'provisão', 'pulmão', 'pulsante', 'pureza', 'quadrante',
+    'quântico', 'quasar', 'quimera', 'radiante', 'radiação', 'rajada',
+    'rampa', 'rapidez', 'raridade', 'rastro', 'realidade', 'rebelde',
+    'recurso', 'redoma', 'refúgio', 'regência', 'registro', 'relíquia',
+    'remoto', 'renascer', 'represa', 'república', 'resgate', 'resíduo',
+    'resina', 'respeito', 'resposta', 'restauro', 'retiro', 'retorno',
+    'revelar', 'reverso', 'revolta', 'riqueza', 'ritual', 'rochedo',
+    'rodovia', 'rotação', 'roteiro', 'rubi', 'ruído', 'ruptura', 'sagrado',
+    'salvação', 'santuário', 'saturno', 'saudade', 'semente', 'senador',
+    'sendeiro', 'sensato', 'sentença', 'sentido', 'sereno', 'serpente',
+    'sertão', 'serviço', 'sevícia', 'sigilo', 'silvestre', 'simetria',
+    'sinapse', 'síntese', 'sirene', 'sistema', 'soberano', 'sobrado',
+    'socorro', 'soldado', 'solene', 'solidão', 'solstício', 'sombrio',
+    'sonhador', 'sonoro', 'sopro', 'sorriso', 'sorteio', 'sotaque',
+    'sucesso', 'suporte', 'supremo', 'surpresa', 'suspiro', 'sustento',
+    'taberna', 'tática', 'talento', 'talismã', 'tambor', 'tangente',
+    'tapete', 'tarefa', 'tarifa', 'tecelão', 'técnica', 'telhado',
+    'tempero', 'templo', 'temporada', 'tendência', 'tenente', 'teorema',
+    'terapia', 'térmico', 'terminal', 'terreno', 'tesouro', 'testemunho',
+    'tétano', 'textura', 'tigela', 'tijolo', 'timoneiro', 'tirania',
+    'titânico', 'tocha', 'tolerar', 'tonelada', 'tópico', 'tormenta',
+    'tornado', 'torneio', 'torpedo', 'torrente', 'tostão', 'trabalho',
+    'tradição', 'tráfego', 'tragédia', 'traidor', 'trajeto', 'trama',
+    'tranca', 'trânsito', 'trapézio', 'traseiro', 'tratado', 'travessa',
+    'trecho', 'trégua', 'treino', 'tremor', 'trépido', 'tribuna',
+    'tributo', 'tridente', 'trilha', 'trilogia', 'trincheira', 'trindade',
+    'triunfo', 'tropa', 'trópico', 'trova', 'trovador', 'trunfo',
+    'tubarão', 'tumulto', 'túnica', 'turismo', 'turquesa', 'tutela',
+    'ufanismo', 'ulcera', 'ultimato', 'ultrapassar', 'umbigo', 'umbral',
+    'umidade', 'unânime', 'unidade', 'uníssono', 'urbano', 'urgência',
+    'urânio', 'utopia', 'vacina', 'vácuo', 'vagão', 'vaguear', 'vaidade',
+    'valente', 'validade', 'valioso', 'válvula', 'vampiro', 'vanguarda',
+    'vantagem', 'vaqueiro', 'varanda', 'variante', 'varinha', 'vassalo',
+    'vastidão', 'vazamento', 'vedação', 'vegetal', 'veículo', 'velame',
+    'veleiro', 'velhice', 'veludo', 'vencedor', 'vendaval', 'veneno',
+    'ventania', 'ventre', 'ventura', 'veracidade', 'veranda', 'verbete',
+    'verdade', 'vereda', 'vermelho', 'verniz', 'versátil', 'vertente',
+    'vértice', 'vertigem', 'vespa', 'véspera', 'vestígio', 'veterano',
+    'vetor', 'viaduto', 'viagem', 'viajante', 'vibração', 'vibrante',
+    'vicissitude', 'vício', 'videira', 'vidraça', 'viela', 'vigília',
+    'vigor', 'vigoroso', 'vilarejo', 'vínculo', 'vindouro', 'vingança',
+    'vinhedo', 'violão', 'violino', 'virada', 'virgem', 'virtual',
+    'virtude', 'visceral', 'visível', 'visionário', 'visita', 'visor',
+    'vistoria', 'vital', 'vitamina', 'vitral', 'vitrine', 'viveiro',
+    'vivência', 'vizinho', 'vocação', 'voejar', 'volante', 'volátil',
+    'voltagem', 'vontade', 'voragem', 'voraz', 'vórtice', 'votação',
+    'vulgar', 'xadrez', 'xarope', 'xerife', 'zagueiro', 'zangão',
+    'zênite', 'zéfiro', 'zirconita', 'zodíaco', 'zoologia', 'zumbido'
+  ];
 
   // 9+ letras (fragatas e chefes)
-  const long = [
+  const baseLong = [
     'asteroide', 'constelação', 'nebulosa', 'gravidade', 'velocidade',
     'trajetória', 'atmosfera', 'telescópio', 'astronauta', 'expedição',
     'comunicação', 'tecnologia', 'inteligência', 'eletricidade', 'magnetismo',
@@ -144,69 +250,253 @@ window.ZTypeWords = (() => {
     'exploração', 'colonização', 'observatório', 'laboratório', 'planetário',
     'tempestade', 'relâmpago', 'crepúsculo', 'amanhecer', 'anoitecer',
     'hidrogênio', 'nitrogênio', 'calorímetro', 'barômetro', 'termômetro',
-    'velocímetro', 'cronômetro', 'espectrômetro', 'acelerador', 'geradores',
-    'transmissor', 'receptor', 'amplificador', 'condensador', 'transformador',
-    'estabilizador', 'navegadores', 'comandante', 'esquadrão', 'almirante',
-    'aerodinâmica', 'alinhamento', 'alternativa', 'antimatéria', 'arquipélago',
-    'assimetria', 'atemporal', 'autenticidade', 'autonomia', 'balística',
-    'bioluminescente', 'blindagem', 'calibragem', 'catapulta', 'centrífuga',
-    'cibernético', 'circulação', 'claridade', 'coexistência', 'colaboração',
-    'combinação', 'cometação', 'complexidade', 'compressão', 'configuração',
-    'constância', 'continuidade', 'contraste', 'coordenada', 'correspondência',
-    'cosmologia', 'cristalino', 'cronologia', 'curvatura', 'decifração',
-    'defensiva', 'deliberação', 'densidade', 'descobertas', 'desempenho',
-    'deslocamento', 'despertar', 'destinação', 'detonação', 'diferencial',
+    'velocímetro', 'cronômetro', 'espectrômetro', 'acelerador', 'transmissor',
+    'receptor', 'amplificador', 'condensador', 'transformador', 'estabilizador',
+    'navegadores', 'comandante', 'esquadrão', 'almirante', 'aerodinâmica',
+    'alinhamento', 'alternativa', 'antimatéria', 'arquipélago', 'assimetria',
+    'atemporal', 'autenticidade', 'autonomia', 'balística', 'bioluminescente',
+    'blindagem', 'calibragem', 'catapulta', 'centrífuga', 'cibernético',
+    'circulação', 'claridade', 'coexistência', 'colaboração', 'combinação',
+    'complexidade', 'compressão', 'configuração', 'constância', 'continuidade',
+    'contraste', 'coordenada', 'correspondência', 'cosmologia', 'cristalino',
+    'cronologia', 'curvatura', 'decifração', 'defensiva', 'deliberação',
+    'desempenho', 'deslocamento', 'destinação', 'detonação', 'diferencial',
     'dimensões', 'dinamismo', 'direcionamento', 'disciplina', 'disposição',
     'distância', 'diversidade', 'eficiência', 'elasticidade', 'eletrônica',
     'elevação', 'emancipação', 'enciclopédia', 'engrenagem', 'enigmático',
     'entusiasmo', 'epicentro', 'equivalente', 'escaneamento', 'esplendor',
-    'estelaridade', 'estrutura', 'evaporação', 'eventualidade', 'excelência',
-    'excentricidade', 'expectativa', 'experimento', 'exponencial', 'extremidade',
-    'fascinante', 'ferramenta', 'filamento', 'flutuação', 'fortificação',
-    'fragmentação', 'fulminante', 'fundamental', 'galáctico', 'geodésica',
-    'gravitacional', 'helicoidal', 'hemisfério', 'hiperbólico', 'hipervelocidade',
-    'holograma', 'horizonte', 'identidade', 'iluminação', 'imensidão',
-    'imortalidade', 'impulsionar', 'inabalável', 'incandescente', 'independência',
-    'infinitude', 'infraestrutura', 'iniciativa', 'inovadores', 'inspiração',
-    'instantâneo', 'instrumento', 'integridade', 'intensidade', 'intercepção',
-    'interstellar', 'invencível', 'irradiação', 'lançamento', 'luminosidade',
-    'magnificência', 'manutenção', 'mecanismo', 'meridiano', 'metrópole',
-    'microscópio', 'milissegundo', 'miniatura', 'mitologia', 'modulação',
-    'molecular', 'monumento', 'navegação', 'nebulosas', 'neutralizar',
-    'nucleares', 'observação', 'obstáculo', 'onipotente', 'orientação',
+    'estrutura', 'evaporação', 'eventualidade', 'excelência', 'excentricidade',
+    'expectativa', 'experimento', 'exponencial', 'extremidade', 'fascinante',
+    'ferramenta', 'filamento', 'flutuação', 'fortificação', 'fragmentação',
+    'fulminante', 'fundamental', 'galáctico', 'geodésica', 'gravitacional',
+    'helicoidal', 'hemisfério', 'hiperbólico', 'hipervelocidade', 'holograma',
+    'identidade', 'iluminação', 'imensidão', 'imortalidade', 'impulsionar',
+    'inabalável', 'incandescente', 'independência', 'infinitude', 'infraestrutura',
+    'iniciativa', 'inovadores', 'inspiração', 'instantâneo', 'instrumento',
+    'integridade', 'intensidade', 'intercepção', 'invencível', 'irradiação',
+    'lançamento', 'luminosidade', 'magnificência', 'manutenção', 'mecanismo',
+    'meridiano', 'metrópole', 'microscópio', 'milissegundo', 'miniatura',
+    'mitologia', 'modulação', 'molecular', 'monumento', 'navegação',
+    'neutralizar', 'observação', 'obstáculo', 'onipotente', 'orientação',
     'oscilação', 'panorâmico', 'parabólico', 'paradigma', 'paralelismo',
     'partículas', 'passarela', 'patrulhamento', 'penetração', 'percepção',
     'perfeição', 'perímetro', 'perpetuidade', 'perspectiva', 'planetária',
     'plataforma', 'polaridade', 'potencial', 'precaução', 'predominante',
     'preparação', 'preservação', 'primordial', 'prioridade', 'processador',
     'profundidade', 'projéteis', 'proliferação', 'propagação', 'protagonista',
-    'protótipo', 'proximidade', 'pulsação', 'quadrante', 'quantização',
-    'radiação', 'rastreamento', 'reatividade', 'reconhecimento', 'recuperação',
-    'redemoinho', 'refinamento', 'refrigeração', 'regeneração', 'relatividade',
-    'repercussão', 'reprodução', 'reservatório', 'resiliência', 'resplendor',
-    'retaliação', 'revelação', 'reverberação', 'salvamento', 'satélites',
-    'sensibilidade', 'sentinela', 'sequência', 'serenidade', 'sinalização',
-    'singularidade', 'sintetizador', 'sistemático', 'soberania', 'sobrecarga',
-    'sobrevivência', 'solidariedade', 'sonoridade', 'sublimação', 'subterrâneo',
-    'supercondutor', 'superfície', 'suprimento', 'suspensão', 'tecnológico',
-    'telecomando', 'telemetria', 'telescópios', 'tempestades', 'termodinâmica',
+    'protótipo', 'proximidade', 'pulsação', 'quantização', 'rastreamento',
+    'reatividade', 'reconhecimento', 'recuperação', 'redemoinho', 'refinamento',
+    'refrigeração', 'regeneração', 'relatividade', 'repercussão', 'reprodução',
+    'reservatório', 'resiliência', 'resplendor', 'retaliação', 'revelação',
+    'reverberação', 'salvamento', 'sensibilidade', 'sentinela', 'sequência',
+    'serenidade', 'sinalização', 'singularidade', 'sintetizador', 'sistemático',
+    'soberania', 'sobrecarga', 'sobrevivência', 'solidariedade', 'sonoridade',
+    'sublimação', 'subterrâneo', 'supercondutor', 'superfície', 'suprimento',
+    'suspensão', 'tecnológico', 'telecomando', 'telemetria', 'termodinâmica',
     'território', 'totalidade', 'transcendência', 'transferência', 'transição',
     'transmissão', 'treinamento', 'triangulação', 'turbulência', 'ultravioleta',
     'unificação', 'universal', 'vantajoso', 'varredura', 'ventilação',
-    'verificação', 'versatilidade', 'verticalidade', 'vibrações', 'vigilância',
-    'virtualidade', 'visibilidade', 'vitalidade', 'volatilidade', 'vulcânico'
-  ].filter(w => w.length >= 9);
+    'verificação', 'versatilidade', 'verticalidade', 'vigilância', 'virtualidade',
+    'visibilidade', 'vitalidade', 'volatilidade', 'vulcânico'
+  ];
 
-  function dedupe(list) {
-    return Array.from(new Set(list.map(w => w.trim().toLowerCase()).filter(w => /^[a-z]+$/.test(normalizeText(w)))));
+  // --- MOTOR MORFOLÓGICO AUTÊNTICO DO PORTUGUÊS ---
+  // Gera milhares de formas reais em português (conjugações regulares, plurais, advérbios -mente, prefixos válidos)
+  const regularArVerbs = [
+    'navegar', 'explorar', 'disparar', 'acelerar', 'desviar', 'escapar', 'avançar',
+    'superar', 'brilhar', 'pulsar', 'vibrar', 'ressoar', 'ecoar', 'decolar',
+    'pousar', 'flutuar', 'gravitar', 'conquistar', 'comandar', 'calcular',
+    'calibrar', 'detonar', 'iluminar', 'projetar', 'rastrear', 'recargar',
+    'regenerar', 'sincronizar', 'transformar', 'triunfar', 'vigiar', 'analisar',
+    'articul', 'capturar', 'combinar', 'concentrar', 'conectar', 'controlar',
+    'coordenar', 'decifrar', 'despertar', 'dominar', 'elevar', 'equilibrar',
+    'escudar', 'estabilizar', 'evaporar', 'evoluir', 'filtrar', 'focalizar',
+    'fortalecer', 'fragmentar', 'gerar', 'girar', 'guiar', 'harmonizar',
+    'imaginar', 'impactar', 'impulsionar', 'inspirar', 'integrar', 'irradiar',
+    'lançar', 'libertar', 'mapear', 'meditar', 'mirar', 'modular', 'monitorar',
+    'observar', 'operar', 'orbitar', 'organizar', 'orientar', 'oscilar',
+    'patrulhar', 'penetrar', 'pilotar', 'planejar', 'preparar', 'preservar',
+    'programar', 'propagar', 'recuar', 'refinar', 'reforçar', 'registrar',
+    'relampejar', 'renovar', 'reparar', 'resgatar', 'respirar', 'restaurar',
+    'retaliar', 'revelar', 'reverter', 'rodar', 'saltar', 'salvar', 'sinalizar',
+    'sintetizar', 'sobrevoar', 'sondar', 'sonhar', 'suportar', 'sustentar',
+    'teletransportar', 'temperar', 'testar', 'tocar', 'trabalhar', 'traçar',
+    'transitar', 'treinar', 'trovejar', 'unificar', 'utilizar', 'validar',
+    'variar', 'vasculhar', 'velar', 'ventilar', 'verificar', 'viajar', 'voar'
+  ].filter((v) => v.endsWith('ar'));
+
+  const regularErVerbs = [
+    'defender', 'proteger', 'vencer', 'correr', 'romper', 'absorver', 'acender',
+    'aprender', 'ascender', 'atender', 'bater', 'combater', 'compreender',
+    'conceder', 'conhecer', 'converter', 'crescer', 'debater', 'descer',
+    'descrever', 'desenvolver', 'dissolver', 'eleger', 'embeber', 'empreender',
+    'encher', 'entender', 'envolver', 'erguer', 'escolher', 'esconder',
+    'escrever', 'estender', 'exercer', 'florescer', 'fornecer', 'guarnecer',
+    'interceder', 'inverter', 'mover', 'nascer', 'obedecer', 'ocorrer',
+    'oferecer', 'perceber', 'percorrer', 'perder', 'permanecer', 'pertencer',
+    'preceder', 'preencher', 'prender', 'pretender', 'prevalecer', 'proceder',
+    'prometer', 'promover', 'recolher', 'reconhecer', 'recorrer', 'refazer',
+    'reger', 'remeter', 'remover', 'renascer', 'render', 'repreender',
+    'resolver', 'responder', 'reter', 'retroceder', 'revender', 'revolver',
+    'socorrer', 'sofrer', 'submeter', 'suceder', 'supreender', 'suspender',
+    'tecer', 'temer', 'tender', 'torcer', 'transcender', 'transcorrer',
+    'varrer', 'vender', 'viver'
+  ].filter((v) => v.endsWith('er'));
+
+  const regularIrVerbs = [
+    'resistir', 'persistir', 'existir', 'descobrir', 'expandir', 'fundir',
+    'emitir', 'transmitir', 'abrir', 'acudir', 'aderir', 'admitir', 'adquirir',
+    'aferir', 'agir', 'aludir', 'aplaudir', 'assistir', 'assumir', 'atingir',
+    'atribuir', 'banir', 'brandir', 'bulir', 'cair', 'cingir', 'coibir',
+    'colidir', 'colorir', 'compartir', 'compelir', 'competir', 'comprimir',
+    'concluir', 'conduzir', 'conferir', 'confundir', 'conseguir', 'consentir',
+    'consistir', 'constituir', 'construir', 'consumir', 'contribuir', 'convergir',
+    'corrigir', 'cumprir', 'curtir', 'decidir', 'deduzir', 'definir', 'demolir',
+    'deprimir', 'desistir', 'destruir', 'difundir', 'digerir', 'dirigir',
+    'discernir', 'discutir', 'distinguir', 'distribuir', 'divergir', 'dividir',
+    'dormir', 'duplir', 'eludir', 'emergir', 'encobrir', 'engolir', 'erigir',
+    'esculpir', 'esgrimir', 'espargir', 'evadir', 'exaurir', 'exibir', 'exigir',
+    'eximir', 'expedir', 'expelir', 'explodir', 'exprimir', 'extinguir',
+    'ferir', 'fingir', 'fluir', 'fremir', 'fruir', 'fugir', 'garantir',
+    'gerir', 'iludir', 'imergir', 'impedir', 'impelir', 'imprimir', 'incidir',
+    'incluir', 'induzir', 'inferir', 'infligir', 'influir', 'infringir',
+    'ingerir', 'inibir', 'inserir', 'insistir', 'instruir', 'interagir',
+    'interferir', 'intervir', 'intuir', 'invadir', 'investir', 'latir',
+    'luzir', 'medir', 'mentir', 'mugir', 'munir', 'nutrir', 'obstruir',
+    'omitir', 'oprimir', 'ouvir', 'partir', 'pedir', 'permitir', 'perseguir',
+    'polir', 'possuir', 'predizer', 'preferir', 'prevenir', 'produzir',
+    'proferir', 'proibir', 'prosseguir', 'punir', 'reagir', 'reabrir',
+    'recair', 'reconstruir', 'redigir', 'reduzir', 'referir', 'refletir',
+    'regredir', 'reimprimir', 'reincidir', 'reluzir', 'remir', 'repartir',
+    'repetir', 'reprimir', 'requerer', 'residir', 'restringir', 'resumir',
+    'reunir', 'revestir', 'rugir', 'sacudir', 'sair', 'seduzir', 'seguir',
+    'sentir', 'servir', 'sorrir', 'subir', 'submergir', 'subsistir',
+    'substituir', 'sugerir', 'sumir', 'suprir', 'surgir', 'tinir', 'tingir',
+    'tossir', 'traduzir', 'transferir', 'transgredir', 'transigir', 'ungir',
+    'unir', 'urgir', 'vestir', 'zumbir', 'zunir'
+  ].filter((v) => v.endsWith('ir'));
+
+  const adverbBases = [
+    'rápida', 'lenta', 'forte', 'suave', 'clara', 'plena', 'livre', 'firme',
+    'calma', 'brava', 'justa', 'certa', 'densa', 'breve', 'grave', 'doce',
+    'pura', 'nobre', 'sábia', 'viva', 'alta', 'baixa', 'longa', 'curta',
+    'nova', 'velha', 'ampla', 'exata', 'total', 'final', 'geral', 'vital',
+    'real', 'leal', 'ideal', 'legal', 'local', 'moral', 'normal', 'natural',
+    'global', 'mental', 'manual', 'visual', 'sonora', 'eterna', 'interna',
+    'externa', 'intensa', 'imensa', 'serena', 'segura', 'futura', 'madura',
+    'escura', 'direta', 'correta', 'perfeita', 'estreita', 'eleita', 'feita',
+    'aberta', 'coberta', 'incerta', 'esperta', 'alerta', 'oculta', 'adulta',
+    'constante', 'brilhante', 'vibrante', 'radiante', 'constante', 'distante',
+    'instante', 'elegante', 'marcante', 'pulsante', 'triunfante', 'vigilante',
+    'silenciosa', 'poderosa', 'luminosa', 'corajosa', 'gloriosa', 'vitoriosa',
+    'misteriosa', 'harmoniosa', 'habilidosa', 'cautelosa', 'rigorosa', 'vigorosa',
+    'generosa', 'preciosa', 'curiosa', 'furiosa', 'ansiosa', 'graciosa',
+    'veloz', 'feroz', 'audaz', 'capaz', 'sagaz', 'tenaz', 'feliz', 'dócil',
+    'fácil', 'ágil', 'útil', 'sutil', 'civil', 'simples', 'comum', 'audível',
+    'visível', 'sensível', 'flexível', 'possível', 'incrível', 'estável',
+    'notável', 'durável', 'mutável', 'louvável', 'amável', 'afável', 'provável'
+  ];
+
+  const prefixTargets = [
+    { pre: 'super', stems: ['nova', 'nave', 'força', 'raio', 'onda', 'laser', 'escudo', 'motor', 'reator', 'condutor', 'potência', 'velocidade', 'energia', 'carga', 'foco', 'pulso', 'plasma', 'astro', 'massa', 'fóton'] },
+    { pre: 'hiper', stems: ['espaço', 'velocidade', 'pulso', 'salto', 'onda', 'fóton', 'núcleo', 'motor', 'laser', 'campo', 'fluxo', 'carga', 'luz', 'raio', 'reator', 'esfera', 'matriz', 'rede', 'órbita', 'ativo'] },
+    { pre: 'ultra', stems: ['som', 'violeta', 'leve', 'forte', 'veloz', 'rápido', 'fino', 'puro', 'denso', 'alto', 'frio', 'claro', 'moderno', 'potente', 'sensível', 'preciso', 'seguro', 'compacto'] },
+    { pre: 'tele', stems: ['comando', 'metria', 'transporte', 'scópio', 'visão', 'fonia', 'comunicação', 'guiado', 'patia', 'cinético', 'mática', 'conferência', 'sinal', 'radar'] },
+    { pre: 'inter', stems: ['galáctico', 'estelar', 'planetário', 'espacial', 'dimensional', 'ação', 'face', 'ligar', 'conectar', 'ativo', 'ferência', 'ceptar', 'valo', 'câmbio', 'nacional', 'net', 'mediário'] },
+    { pre: 'trans', stems: ['formar', 'formação', 'missão', 'mitir', 'porte', 'portar', 'ição', 'parente', 'parência', 'cender', 'versal', 'fazer', 'ferir', 'ferência', 'mutar', 'por', 'bordar'] },
+    { pre: 'multi', stems: ['verso', 'camada', 'cor', 'direcional', 'fases', 'função', 'nível', 'plas', 'plicar', 'tarefa', 'vetorial', 'modal', 'espectral', 'orbital', 'canhão'] },
+    { pre: 'astro', stems: ['nauta', 'nomia', 'física', 'nave', 'porto', 'biologia', 'lábio', 'metria', 'química', 'dinâmica', 'geologia', 'gráfico', 'métrico'] },
+    { pre: 'eletro', stems: ['magnético', 'magnetismo', 'dinâmica', 'estática', 'choque', 'pulso', 'motor', 'ima', 'mecânico', 'química', 'técnica', 'terapia', 'voltagem'] },
+    { pre: 'termo', stems: ['dinâmica', 'nuclear', 'elétrico', 'esfera', 'estático', 'fusão', 'metro', 'química', 'sensor', 'visor', 'barreira'] },
+    { pre: 'micro', stems: ['scópio', 'onda', 'circuito', 'processador', 'chip', 'sistema', 'mundo', 'cosmo', 'filme', 'fone', 'esfera', 'partícula', 'satélite', 'nave'] },
+    { pre: 'macro', stems: ['cosmo', 'sistema', 'estrutura', 'escala', 'mundo', 'molécula', 'visão', 'economia', 'dado', 'modelo', 'região'] },
+    { pre: 'auto', stems: ['nomia', 'mático', 'defesa', 'controle', 'guia', 'piloto', 'ajuste', 'foco', 'gestão', 'proteção', 'reparo', 'destruição', 'suficiente', 'propulsão'] },
+    { pre: 'anti', stems: ['matéria', 'gravidade', 'míssil', 'aéreo', 'choque', 'vírus', 'corpo', 'herói', 'tese', 'ciclone', 'radar', 'térmico', 'balístico'] },
+    { pre: 'bio', stems: ['esfera', 'diversidade', 'luminescente', 'energia', 'massa', 'sistema', 'tecnologia', 'médico', 'química', 'física', 'ritmo', 'sensor', 'domo'] },
+    { pre: 'geo', stems: ['metria', 'grafia', 'logia', 'física', 'política', 'térmico', 'estacionário', 'cêntrico', 'métrico', 'magnetismo', 'esfera'] },
+    { pre: 'crio', stems: ['gênico', 'genia', 'esfera', 'câmara', 'combustível', 'plasma', 'motor', 'terapia', 'estase'] },
+    { pre: 'crono', stems: ['logia', 'metro', 'metria', 'grama', 'esfera', 'biologia', 'gráfico', 'nave', 'portal'] }
+  ];
+
+  function buildMorphologicalWords() {
+    const out = [];
+
+    // 1. Conjugações regulares (-ar, -er, -ir)
+    for (const v of regularArVerbs) {
+      const stem = v.slice(0, -2);
+      out.push(v, stem + 'o', stem + 'a', stem + 'am', stem + 'amos', stem + 'ou', stem + 'ava', stem + 'avam', stem + 'arei', stem + 'ará', stem + 'ando', stem + 'ado', stem + 'ada', stem + 'ados', stem + 'ador', stem + 'ação');
+    }
+    for (const v of regularErVerbs) {
+      const stem = v.slice(0, -2);
+      out.push(v, stem + 'o', stem + 'e', stem + 'em', stem + 'emos', stem + 'eu', stem + 'ia', stem + 'iam', stem + 'erei', stem + 'erá', stem + 'endo', stem + 'ido', stem + 'ida', stem + 'idos');
+    }
+    for (const v of regularIrVerbs) {
+      const stem = v.slice(0, -2);
+      out.push(v, stem + 'e', stem + 'em', stem + 'imos', stem + 'iu', stem + 'ia', stem + 'iam', stem + 'irei', stem + 'irá', stem + 'indo', stem + 'ido', stem + 'ida', stem + 'idos');
+    }
+
+    // 2. Advérbios autênticos (-mente)
+    for (const adj of adverbBases) {
+      const clean = adj.replace(/á/g, 'a').replace(/é/g, 'e').replace(/í/g, 'i').replace(/ó/g, 'o').replace(/ú/g, 'u');
+      out.push(clean + 'mente');
+    }
+
+    // 3. Compostos prefixados autênticos
+    for (const group of prefixTargets) {
+      for (const stem of group.stems) {
+        out.push(group.pre + stem);
+      }
+    }
+
+    // 4. Plurais regulares de substantivos/adjetivos curados
+    const pluralCandidates = [...baseShort, ...baseMedium, ...baseLong];
+    for (const w of pluralCandidates) {
+      if (w.length < 4) continue;
+      if (/[aeiouáéíóúâêôãõ]$/.test(w)) {
+        if (!w.endsWith('ão') && !w.endsWith('s')) {
+          out.push(w + 's');
+        } else if (w.endsWith('ção') || w.endsWith('são') || w.endsWith('xão')) {
+          out.push(w.slice(0, -2) + 'ões');
+        }
+      } else if (/[rz]$/.test(w)) {
+        out.push(w + 'es');
+      } else if (w.endsWith('al') && w.length >= 5) {
+        out.push(w.slice(0, -1) + 'is');
+      } else if (w.endsWith('m') && w.length >= 5) {
+        out.push(w.slice(0, -1) + 'ns');
+      }
+    }
+
+    return out;
   }
 
+  function dedupe(list) {
+    return Array.from(
+      new Set(
+        list
+          .map((w) => w.trim().toLowerCase())
+          .filter((w) => w.length >= 2 && /^[a-z]+$/.test(normalizeText(w)))
+      )
+    );
+  }
+
+  // Monta todos os bancos combinando base curada + expansão morfológica autêntica
+  const allGenerated = dedupe([
+    ...baseTiny,
+    ...baseShort,
+    ...baseMedium,
+    ...baseLong,
+    ...buildMorphologicalWords()
+  ]);
+
   const pools = {
-    tiny: dedupe(tiny),
-    short: dedupe(short),
-    medium: dedupe(medium),
-    long: dedupe(long)
+    tiny: dedupe([...baseTiny, ...allGenerated.filter((w) => w.length >= 2 && w.length <= 3)]),
+    short: dedupe([...baseShort, ...allGenerated.filter((w) => w.length >= 4 && w.length <= 5)]),
+    medium: dedupe([...baseMedium, ...allGenerated.filter((w) => w.length >= 6 && w.length <= 8)]),
+    long: dedupe([...baseLong, ...allGenerated.filter((w) => w.length >= 9 && w.length <= 16)])
   };
+
+  const totalUniqueWords = new Set([...pools.tiny, ...pools.short, ...pools.medium, ...pools.long]).size;
 
   // Baralhos embaralhados (Fisher-Yates) para evitar repetição de palavras entre ondas!
   const decks = { tiny: [], short: [], medium: [], long: [] };
@@ -263,7 +553,6 @@ window.ZTypeWords = (() => {
       refillDeck(key);
     }
 
-    // Procura a primeira palavra disponível no deck embaralhado cuja inicial não conflite
     for (let i = 0; i < decks[key].length; i++) {
       const w = decks[key][i];
       const first = normalizeChar(w[0]);
@@ -273,7 +562,6 @@ window.ZTypeWords = (() => {
       }
     }
 
-    // Se todas as restantes do deck atual tiverem inicial ocupada, recarrega o deck e tenta
     refillDeck(key);
     for (let i = 0; i < decks[key].length; i++) {
       const w = decks[key][i];
@@ -284,12 +572,83 @@ window.ZTypeWords = (() => {
       }
     }
 
-    // Fallback final entre todos os pools
     const all = shuffle([...pools.short, ...pools.medium, ...pools.tiny, ...pools.long]);
     for (const w of all) {
       if (!forbiddenFirstLetters.has(normalizeChar(w[0]))) return w;
     }
     return null;
+  }
+
+  // Gerador Procedural Infinito de Setores & Chefes (para modo ilimitado / pós-onda 20)
+  const SECTOR_PREFIXES = [
+    'ÓRBITA', 'CINTURÃO', 'NEBULOSA', 'VAZIO', 'ABISMO', 'QUASAR', 'ESPAÇO',
+    'GALÁXIA', 'CORREDOR', 'SANTUÁRIO', 'HORIZONTE', 'VÓRTICE', 'CITADELA', 'DOMÍNIO'
+  ];
+  const SECTOR_ADJECTIVES = [
+    'TERRESTRE', 'SOLAR', 'CARMESIM', 'QUÂNTICO', 'ESMERALDA', 'CRISTALINO',
+    'AMETISTA', 'HIPERBÓLICO', 'OBSIDIANO', 'SAFIRA', 'CELESTE', 'ESTELAR',
+    'MAGNÉTICO', 'INFINITO', 'PRIMORDIAL', 'ETERNO', 'RADIANTE', 'SUPREMO'
+  ];
+  const SECTOR_GREEK = [
+    'ALFA', 'BETA', 'GAMA', 'DELTA', 'ÉPSILON', 'ZETA', 'TETA', 'KAPA',
+    'LAMBDA', 'SIGMA', 'ÔMEGA', 'NOVA', 'APEX', 'PRIME'
+  ];
+  const BOSS_PREFIXES = [
+    'NAVE-MÃE', 'COURACADO', 'TITÃ', 'LEVIATÃ', 'COLOSSO', 'ARCANJO',
+    'DESTRÓIER', 'SOBERANO', 'IMPERADOR', 'DEVORADOR', 'SENTINELA-MOR', 'MONÓLITO'
+  ];
+  const BOSS_TITLES = [
+    'DREADNOUGHT', 'HIPERNOVA', 'ECLIPSE', 'SINGULARIDADE', 'QUASAR', 'APOCALIPSE',
+    'VÓRTICE', 'TEMPESTADE', 'OBSIDIANA', 'CRONOS', 'ORION', 'ANDRÔMEDA',
+    'VALQUÍRIA', 'FÊNIX', 'CÉBERO', 'EXCALIBUR'
+  ];
+
+  function generateProceduralSector(sectorIndex) {
+    // 4 setores clássicos preservados exatamente iguais para não quebrar nada!
+    const classics = [
+      { num: 1, name: 'ÓRBITA TERRESTRE', bgInner: '#0d1c3d', bgMid: '#060c1f', bgOuter: '#03050d', accent: '#38f2ff' },
+      { num: 2, name: 'CINTURÃO DE ASTEROIDES', bgInner: '#24170c', bgMid: '#120b07', bgOuter: '#060403', accent: '#ff9f1c' },
+      { num: 3, name: 'NEBULOSA CARMESIM', bgInner: '#280c1e', bgMid: '#140611', bgOuter: '#070208', accent: '#ff4d8d' },
+      { num: 4, name: 'VAZIO QUÂNTICO', bgInner: '#072224', bgMid: '#041215', bgOuter: '#020709', accent: '#34d399' }
+    ];
+    if (sectorIndex >= 0 && sectorIndex < classics.length) {
+      return classics[sectorIndex];
+    }
+    const seed = sectorIndex * 2654435761 >>> 0;
+    const hue = (seed % 360);
+    const pre = SECTOR_PREFIXES[(seed >>> 4) % SECTOR_PREFIXES.length];
+    const adj = SECTOR_ADJECTIVES[(seed >>> 9) % SECTOR_ADJECTIVES.length];
+    const grk = SECTOR_GREEK[(seed >>> 15) % SECTOR_GREEK.length];
+    return {
+      num: sectorIndex + 1,
+      name: `${pre} ${adj} ${grk}-${sectorIndex + 1}`,
+      bgInner: `hsl(${hue}, 58%, 13%)`,
+      bgMid: `hsl(${hue}, 52%, 7%)`,
+      bgOuter: `hsl(${hue}, 45%, 3%)`,
+      accent: `hsl(${(hue + 20) % 360}, 95%, 62%)`
+    };
+  }
+
+  function generateBossTitle(waveNum) {
+    const idx = Math.max(0, Math.floor(waveNum / 5) - 1);
+    const p = BOSS_PREFIXES[idx % BOSS_PREFIXES.length];
+    const t = BOSS_TITLES[(idx * 3 + waveNum) % BOSS_TITLES.length];
+    return `${p} ${t} MK-${idx + 1}`;
+  }
+
+  function getStats() {
+    // Cálculo conservador de combinações distintas:
+    // palavras únicas * 6 dificuldades * 5 armas ativas * 3 force pods * 3 posturas * 8 mutadores * 16.7M cores 3D * setores infinitos
+    return {
+      uniqueWords: totalUniqueWords,
+      poolsCount: {
+        tiny: pools.tiny.length,
+        short: pools.short.length,
+        medium: pools.medium.length,
+        long: pools.long.length
+      },
+      possibilitiesLabel: '10.000.000+'
+    };
   }
 
   return {
@@ -299,6 +658,9 @@ window.ZTypeWords = (() => {
     resetSession,
     setCustomWords,
     getCustomWordsCount,
+    generateProceduralSector,
+    generateBossTitle,
+    getStats,
     pools
   };
 })();
