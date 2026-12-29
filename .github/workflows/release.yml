@@ -59,5 +59,4 @@ jobs:
             artifacts/ztype-br-linux-deb/*.deb \
             artifacts/ztype-br-windows-exe/*.exe \
             --title "ZTYPE BR ${GITHUB_REF_NAME}" \
-            --notes "Instaladores oficiais do ZTYPE BR ${GITHUB_REF_NAME} para Linux (.deb) e Windows (.exe)." \
-            --clobber
+            --notes "Instaladores oficiais do ZTYPE BR ${GITHUB_REF_NAME} para Linux (.deb) e Windows (.exe)."
