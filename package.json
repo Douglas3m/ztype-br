@@ -1,0 +1,72 @@
+{
+  "name": "ztype-br",
+  "version": "3.0.0",
+  "description": "ZTYPE BR - Jogo de digitação espacial em português com Force Pods, Sentinela Evolutivo, Modo Bot e Modo Ilimitado",
+  "main": "main.js",
+  "author": "Douglas3m",
+  "license": "MIT",
+  "scripts": {
+    "start": "electron .",
+    "dist": "electron-builder --win nsis",
+    "dist:linux": "electron-builder --linux deb"
+  },
+  "devDependencies": {
+    "electron": "^35.0.0",
+    "electron-builder": "^25.1.8"
+  },
+  "build": {
+    "appId": "com.ztypebr.game",
+    "productName": "ZTYPE BR",
+    "directories": {
+      "buildResources": "build",
+      "output": "dist"
+    },
+    "files": [
+      "main.js",
+      "index.html",
+      "styles.css",
+      "words.js",
+      "audio.js",
+      "game.js",
+      "build/icon.ico",
+      "build/icon.png"
+    ],
+    "win": {
+      "target": [
+        {
+          "target": "nsis",
+          "arch": [
+            "x64"
+          ]
+        }
+      ],
+      "icon": "build/icon.ico"
+    },
+    "nsis": {
+      "oneClick": false,
+      "allowToChangeInstallationDirectory": true,
+      "createDesktopShortcut": true,
+      "createStartMenuShortcut": true,
+      "shortcutName": "ZTYPE BR",
+      "installerIcon": "build/icon.ico",
+      "uninstallerIcon": "build/icon.ico",
+      "installerHeaderIcon": "build/icon.ico",
+      "language": "1046",
+      "artifactName": "ZTYPE-BR-Setup-${version}.exe"
+    },
+    "linux": {
+      "target": [
+        {
+          "target": "deb",
+          "arch": [
+            "x64"
+          ]
+        }
+      ],
+      "category": "Game",
+      "maintainer": "Douglas3m <douglas3m@users.noreply.github.com>",
+      "icon": "build/icon.png",
+      "artifactName": "ztype-br_${version}_amd64.deb"
+    }
+  }
+}

@@ -1,0 +1,330 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>ZTYPE BR — Jogo de Digitação Espacial</title>
+  <link rel="icon" type="image/png" href="build/icon.png">
+  <link rel="stylesheet" href="styles.css">
+  <script defer src="words.js"></script>
+  <script defer src="audio.js"></script>
+  <script defer src="game.js"></script>
+</head>
+<body>
+  <main class="game-shell">
+    <canvas id="game-canvas" aria-label="Arena espacial do ZType BR"></canvas>
+
+    <!-- HUD superior retrátil -->
+    <header class="hud" id="hud" aria-label="Painel de status da partida">
+      <!-- Barra principal sempre visível (compacta) -->
+      <div class="hud-row hud-primary">
+        <div class="hud-group">
+          <div class="hud-stat">
+            <span class="hud-label">PONTOS</span>
+            <span class="hud-value" id="hud-score">000000</span>
+          </div>
+          <div class="hud-stat">
+            <span class="hud-label" id="hud-sector-label">SETOR 01</span>
+            <span class="hud-value" id="hud-wave">ONDA 01</span>
+          </div>
+          <div class="hud-stat">
+            <span class="hud-label">VIDA</span>
+            <span class="hud-value life" id="hud-life">❤️ 120</span>
+          </div>
+          <div class="hud-stat">
+            <span class="hud-label">PROTEÇÃO</span>
+            <span class="hud-value shield" id="hud-outer-shield">🛡️ 0</span>
+          </div>
+          <div class="hud-stat">
+            <span class="hud-label">ÁTOMOS</span>
+            <span class="hud-value atoms" id="hud-atoms">⚛️ 3</span>
+          </div>
+          <div class="hud-stat" id="hud-echo-wrap" hidden>
+            <span class="hud-label">ECO GLOBAL</span>
+            <span class="hud-value echo" id="hud-echo">15s</span>
+          </div>
+        </div>
+
+        <div class="hud-group hud-right">
+          <button type="button" class="hud-btn sentinel-btn" id="btn-sentinel" title="Ativar Drones Sentinelas evolutivos (Delete/Insert)">
+            🛰️
+          </button>
+          <button type="button" class="hud-btn special-btn" id="btn-special" title="Tempestade Atômica 360° (Backspace com 3+ Acum.)">
+            ☄️
+          </button>
+          <button type="button" class="hud-btn" id="btn-beam" title="Mega Wave Beam (Enter quando 100%)">
+            BEAM
+          </button>
+          <button type="button" class="hud-btn" id="btn-emp" title="Pulso EMP (Espaço)">
+            EMP
+          </button>
+          <button type="button" class="hud-btn bot-btn" id="btn-bot" title="Ativar/Desativar Modo Bot">
+            Bot: OFF
+          </button>
+          <button type="button" class="hud-btn" id="btn-toggle-hud" aria-expanded="false" aria-controls="hud-drawer" title="Expandir ou recolher painel detalhado">
+            ☰ Mais
+          </button>
+          <button type="button" class="hud-btn" id="btn-pause" title="Pausar jogo (Esc)">
+            Pausar
+          </button>
+        </div>
+      </div>
+
+      <!-- Painel retrátil com detalhes e utilitários -->
+      <div class="hud-drawer" id="hud-drawer" hidden>
+        <div class="hud-drawer-stats">
+          <div class="hud-stat">
+            <span class="hud-label">COMBO</span>
+            <span class="hud-value accent" id="hud-combo">x1</span>
+          </div>
+          <div class="hud-stat">
+            <span class="hud-label">ACUM.</span>
+            <span class="hud-value acc" id="hud-acc">🔋 0</span>
+          </div>
+          <div class="hud-stat">
+            <span class="hud-label">TEMPO</span>
+            <span class="hud-value" id="hud-time">00:00</span>
+          </div>
+          <div class="hud-stat">
+            <span class="hud-label">ARMA</span>
+            <span class="hud-value weapon" id="hud-weapon">NV 1</span>
+          </div>
+          <div class="hud-stat">
+            <span class="hud-label">SENTINELA</span>
+            <span class="hud-value sentinel" id="hud-sentinel">🛰️ 1 • IA1</span>
+          </div>
+          <div class="hud-stat">
+            <span class="hud-label">FORCE</span>
+            <span class="hud-value force" id="hud-force">ROUND</span>
+          </div>
+          <div class="hud-stat">
+            <span class="hud-label">PRECISÃO</span>
+            <span class="hud-value accuracy" id="hud-accuracy">100%</span>
+          </div>
+          <div class="hud-stat">
+            <span class="hud-label">EMP</span>
+            <span class="hud-emp" id="hud-emp" aria-label="Cargas de pulso EMP">⚡</span>
+          </div>
+          <div class="hud-stat">
+            <span class="hud-label">PPM</span>
+            <span class="hud-value" id="hud-wpm">0</span>
+          </div>
+        </div>
+        <div class="hud-drawer-actions">
+          <button type="button" class="hud-btn" id="btn-stance" title="Alternar postura tática: Equilibrado / Sobrecarga / Cirúrgico (F2)">
+            ⚖️ Equilibrado
+          </button>
+          <button type="button" class="hud-btn" id="btn-music" title="Ligar/Desligar música synthwave">
+            Música: ON
+          </button>
+          <button type="button" class="hud-btn" id="btn-mute" title="Alternar som geral">
+            Som: ON
+          </button>
+          <button type="button" class="hud-btn" id="btn-fullscreen" title="Alternar tela cheia (F11)">
+            Tela Cheia
+          </button>
+        </div>
+      </div>
+
+      <!-- Barra de progresso da onda + Barra R-Type BEAM -->
+      <div class="hud-bars-row">
+        <div class="wave-progress-wrap" id="wave-progress-wrap" aria-label="Progresso da onda">
+          <div class="wave-progress-track">
+            <div class="wave-progress-fill" id="wave-progress-fill"></div>
+          </div>
+          <span class="wave-progress-text" id="wave-progress-text">0 / 0</span>
+        </div>
+
+        <div class="beam-progress-wrap" aria-label="Carga do Wave Cannon">
+          <span class="beam-hud-label">WAVE BEAM</span>
+          <div class="beam-hud-track">
+            <div class="beam-hud-fill" id="beam-hud-fill"></div>
+          </div>
+          <span class="beam-hud-pct" id="beam-hud-pct">0%</span>
+        </div>
+      </div>
+
+      <!-- Barra de vida do Chefe -->
+      <div class="boss-hud" id="boss-hud" hidden aria-live="polite">
+        <div class="boss-hud-header">
+          <span class="boss-hud-title" id="boss-hud-title">NAVE-MÃE DREADNOUGHT</span>
+          <span class="boss-hud-phases" id="boss-hud-phases">3 / 3</span>
+        </div>
+        <div class="boss-bar-track">
+          <div class="boss-bar-fill" id="boss-bar-fill"></div>
+        </div>
+      </div>
+    </header>
+
+    <!-- Tela inicial -->
+    <section class="start-screen" id="start-screen" aria-label="Menu inicial">
+      <div class="start-card">
+        <p class="eyebrow">DEFESA ESPACIAL DE DIGITAÇÃO • v3.0 ULTIMATE EDITION</p>
+        <h1 class="game-title">ZTYPE <span class="title-br">BR</span></h1>
+        <p class="subtitle">
+          Digite palavras em português para destruir frotas espaciais, mísseis teleguiados e chefes de setor.
+        </p>
+
+        <div class="difficulty-grid" role="group" aria-label="Selecionar dificuldade">
+          <button type="button" class="diff-btn" data-diff="beginner">Iniciante</button>
+          <button type="button" class="diff-btn" data-diff="easy">Fácil</button>
+          <button type="button" class="diff-btn active" data-diff="medium">Médio</button>
+          <button type="button" class="diff-btn" data-diff="hard">Difícil</button>
+          <button type="button" class="diff-btn" data-diff="superhard">Superdifícil</button>
+          <button type="button" class="diff-btn" data-diff="nerd">Nerd</button>
+        </div>
+
+        <div class="gamemode-row" role="group" aria-label="Selecionar modo de jogo">
+          <button type="button" class="gamemode-btn active" data-gamemode="campaign">Campanha (20 Ondas)</button>
+          <button type="button" class="gamemode-btn" data-gamemode="endless">Modo Ilimitado ∞</button>
+        </div>
+
+        <div class="force-row" role="group" aria-label="Selecionar Force Pod estilo R-Type">
+          <button type="button" class="force-btn active" data-force="round">🟠 Round Force</button>
+          <button type="button" class="force-btn" data-force="shadow">🔵 Shadow Force</button>
+          <button type="button" class="force-btn" data-force="cyclone">🟣 Cyclone Force</button>
+        </div>
+
+        <div class="mutator-row" role="group" aria-label="Modificadores táticos opcionais">
+          <button type="button" class="mut-btn" data-mut="missiles" title="Mais mísseis-palavra (+25% pts)">☄️ Chuva de Mísseis</button>
+          <button type="button" class="mut-btn" data-mut="noatoms" title="Começa sem Átomos (+35% pts)">💀 Sem Átomos Iniciais</button>
+          <button type="button" class="mut-btn" data-mut="earlyconv" title="Convergência já na Onda 5 (+30% pts)">🔄 Convergência Onda 5</button>
+        </div>
+
+        <div class="skin-row" role="group" aria-label="Escolher skin da nave">
+          <button type="button" class="skin-btn active" data-skin="cyan">🔷 Ciano</button>
+          <button type="button" class="skin-btn" data-skin="phoenix">🔥 Fênix</button>
+          <button type="button" class="skin-btn" data-skin="crimson">♦️ Carmesim</button>
+          <button type="button" class="skin-btn" data-skin="emerald">💚 Esmeralda</button>
+        </div>
+
+        <div class="start-actions">
+          <button type="button" class="btn-primary" id="btn-start" autofocus>
+            Iniciar Missão
+          </button>
+          <button type="button" class="btn-secondary" id="btn-start-bot">
+            Iniciar Modo Bot 🤖
+          </button>
+          <button type="button" class="btn-secondary" id="btn-ranking">
+            Ranking &amp; Medalhas
+          </button>
+          <button type="button" class="btn-secondary" id="btn-custom-words">
+            Palavras Custom
+          </button>
+          <button type="button" class="btn-secondary" id="btn-help">
+            Como Jogar
+          </button>
+        </div>
+
+        <div class="start-footer">
+          <span>Recorde: <strong id="start-highscore">0</strong></span>
+          <span class="dot">•</span>
+          <span>Acentos opcionais (<code>c</code> acerta <code>ç</code>, <code>a</code> acerta <code>á/ã</code>)</span>
+        </div>
+      </div>
+    </section>
+
+    <!-- Banner temporário de onda / setor -->
+    <div class="wave-banner" id="wave-banner" aria-live="polite" hidden>
+      <span class="wave-banner-sub" id="wave-banner-sub">SETOR 01 • ÓRBITA TERRESTRE</span>
+      <strong class="wave-banner-title" id="wave-banner-text">ONDA 01</strong>
+    </div>
+  </main>
+
+  <!-- Diálogo: Como Jogar -->
+  <dialog id="help-dialog" class="game-dialog" aria-labelledby="help-title" closedby="any">
+    <h1 id="help-title">Como Jogar</h1>
+    <ul class="help-list">
+      <li><strong>Mover &amp; Desviar:</strong> Use as <strong>setas</strong> (<kbd>↑</kbd> <kbd>↓</kbd> <kbd>←</kbd> <kbd>→</kbd>) para desviar de naves/mísseis e coletar cápsulas de bônus.</li>
+      <li><strong>Letras Atingidas Legíveis:</strong> Quando o Sentinela ou um Míssil por Letra acerta uma letra no meio da palavra (ex.: <code>i</code> em <code>vida</code>), a palavra continua exibida inteira com o <code>i</code> <em>escurecido</em> para você não se perder na leitura!</li>
+      <li><strong>Sentinela Evolutivo (<code>🛰️</code>):</strong> Pressione <kbd>Delete</kbd> para ativar 2 drones autônomos. Eles <strong>aprendem</strong> com cada letra que você digita e cada nave que destroem (IA NV 1 a NV 5), ganhando mais precisão, cadência e munição!</li>
+      <li><strong>Defesa 360° em Átomos (<code>⚛️</code>) &amp; Force Pod (<kbd>Shift</kbd>):</strong> Átomos defendem todos os lados; Force Pod bloqueia mísseis e usa cristais <code>R/B/Y</code>.</li>
+      <li><strong>Convergência (Onda 20+):</strong> Naves convergem em uma 2ª palavra rendendo 5–15 vidas; Chefes rendem 20–45 vidas conforme o tamanho das palavras.</li>
+      <li><strong>Digitação Rápida → Proteção + Eco Global (15s):</strong> Ao digitar muito rápido em sequência, você ganha <strong>+1 Proteção Externa</strong> e ativa o <em>Eco Global</em> por <strong>15 segundos</strong>: cada letra digitada (ex.: <code>a</code>) acerta <strong>TODOS os "a"s visíveis na tela</strong> de uma só vez!</li>
+      <li><strong>Evolução da Nave:</strong> A cada onda sua nave evolui de forma (5 chassis completos) e aumenta o raio de impacto dos tiros.</li>
+      <li><strong>Controles:</strong> <kbd>F2</kbd> Postura Tática • <kbd>Delete</kbd> Sentinela • <kbd>Backspace</kbd> Especial (3+ Acum.) • <kbd>Enter</kbd> Wave Beam • <kbd>Espaço</kbd> EMP • <kbd>Shift</kbd> Force Pod • <kbd>F11</kbd> Tela Cheia • <kbd>Esc</kbd> Pausa.</li>
+    </ul>
+    <form method="dialog" class="dialog-actions">
+      <button type="submit" value="close" class="btn-primary" autofocus>Entendi</button>
+    </form>
+  </dialog>
+
+  <!-- Diálogo: Ranking Top 5 e Medalhas -->
+  <dialog id="ranking-dialog" class="game-dialog" aria-labelledby="ranking-title" closedby="any">
+    <h1 id="ranking-title">Ranking Top 5 &amp; Medalhas</h1>
+    <div id="ranking-list" class="ranking-list"></div>
+    <h2 class="dialog-subhead">Conquistas Desbloqueadas</h2>
+    <div id="medals-grid" class="medals-grid"></div>
+    <form method="dialog" class="dialog-actions">
+      <button type="submit" value="close" class="btn-primary" autofocus>Fechar</button>
+    </form>
+  </dialog>
+
+  <!-- Diálogo: Palavras Customizadas -->
+  <dialog id="custom-words-dialog" class="game-dialog" aria-labelledby="custom-words-title" closedby="any">
+    <h1 id="custom-words-title">Palavras Customizadas</h1>
+    <p class="dialog-copy">Cole suas próprias palavras (mínimo 8, separadas por linha ou vírgula) para treinar inglês, programação ou estudo. Deixe vazio para usar o dicionário de 1.014 palavras em português.</p>
+    <textarea id="custom-words-input" class="custom-textarea" rows="6" placeholder="exemplo&#10;variável&#10;função&#10;algoritmo&#10;estrela&#10;galáxia&#10;planeta&#10;foguete"></textarea>
+    <p class="dialog-copy" id="custom-words-status">Usando banco padrão (1.014 palavras em português).</p>
+    <form method="dialog" class="dialog-actions">
+      <button type="submit" value="clear" class="btn-ghost">Restaurar Padrão</button>
+      <button type="submit" value="save" class="btn-primary" autofocus>Salvar Palavras</button>
+    </form>
+  </dialog>
+
+  <!-- Diálogo: Pausa -->
+  <dialog id="pause-dialog" class="game-dialog" aria-labelledby="pause-title">
+    <h1 id="pause-title">Missão Pausada</h1>
+    <p class="dialog-copy">Respire fundo, piloto. Suas defesas estão em modo de espera.</p>
+    <form method="dialog" class="dialog-actions">
+      <button type="submit" value="resume" class="btn-primary" autofocus>Continuar</button>
+      <button type="submit" value="restart" class="btn-secondary">Reiniciar</button>
+      <button type="submit" value="menu" class="btn-ghost">Menu Inicial</button>
+    </form>
+  </dialog>
+
+  <!-- Diálogo: Fim de Jogo -->
+  <dialog id="gameover-dialog" class="game-dialog" aria-labelledby="gameover-title" closedby="none">
+    <h1 id="gameover-title">Base Destruída</h1>
+    <p class="dialog-copy" id="gameover-record-badge" hidden>Novo Recorde Alcançado!</p>
+
+    <dl class="stats-grid">
+      <div class="stat-box">
+        <dt>Pontuação</dt>
+        <dd id="stat-score">0</dd>
+      </div>
+      <div class="stat-box">
+        <dt>Onda</dt>
+        <dd id="stat-wave">01</dd>
+      </div>
+      <div class="stat-box">
+        <dt>Precisão</dt>
+        <dd id="stat-accuracy">100%</dd>
+      </div>
+      <div class="stat-box">
+        <dt>Velocidade</dt>
+        <dd id="stat-wpm">0 PPM</dd>
+      </div>
+      <div class="stat-box">
+        <dt>Alvos Destruídos</dt>
+        <dd id="stat-kills">0</dd>
+      </div>
+      <div class="stat-box">
+        <dt>Melhor Combo</dt>
+        <dd id="stat-best-combo">0</dd>
+      </div>
+    </dl>
+
+    <div class="weak-letters-box" id="weak-letters-box">
+      <span class="weak-label">Letras para treinar:</span>
+      <span class="weak-values" id="stat-weak-letters">Nenhuma — digitação impecável!</span>
+    </div>
+
+    <form method="dialog" class="dialog-actions">
+      <button type="submit" value="continue" class="btn-primary" id="btn-continue-wave" autofocus>Continuar da Onda 01</button>
+      <button type="submit" value="restart" class="btn-secondary">Começar do Zero</button>
+      <button type="submit" value="menu" class="btn-ghost">Menu Inicial</button>
+    </form>
+  </dialog>
+</body>
+</html>
