@@ -112,6 +112,31 @@ window.ZTypeEnemies3D = (() => {
     ctx.restore();
   }
 
+  // Cache de malhas 3D de inimigos e chefes — elimina alocação de geometria por frame!
+  const fighterCache = new Map();
+  const bossCache = new Map();
+
+  function getCachedFighterMesh(r, wide) {
+    const key = `${Math.round(r)}_${wide ? 1 : 0}`;
+    let m = fighterCache.get(key);
+    if (!m) {
+      m = buildFighterMesh(r, wide);
+      fighterCache.set(key, m);
+    }
+    return m;
+  }
+
+  function getCachedBossMesh(r, phasesRatio) {
+    const bucket = phasesRatio > 0.66 ? 3 : phasesRatio > 0.34 ? 2 : 1;
+    const key = `${Math.round(r)}_${bucket}`;
+    let m = bossCache.get(key);
+    if (!m) {
+      m = buildBossMesh(r, phasesRatio);
+      bossCache.set(key, m);
+    }
+    return m;
+  }
+
   function buildFighterMesh(r, wide = false) {
     const w = wide ? r * 1.25 : r * 0.98;
     const h = r * 1.15;
@@ -250,7 +275,7 @@ window.ZTypeEnemies3D = (() => {
     }
 
     if (e.type === 'treasure') {
-      const mesh = buildFighterMesh(r, true);
+      const mesh = getCachedFighterMesh(r, true);
       renderMesh(
         ctx,
         e.x,
@@ -267,7 +292,7 @@ window.ZTypeEnemies3D = (() => {
 
     if (e.type === 'missile') {
       const ang = Math.atan2(e.vy || 1, e.vx || 0) - Math.PI / 2;
-      const mesh = buildFighterMesh(r * 0.85, false);
+      const mesh = getCachedFighterMesh(r * 0.85, false);
       renderMesh(
         ctx,
         e.x,
@@ -284,7 +309,7 @@ window.ZTypeEnemies3D = (() => {
 
     if (e.type === 'boss') {
       const ratio = e.phasesTotal > 0 ? e.phasesRemaining / e.phasesTotal : 1;
-      const mesh = buildBossMesh(r * 0.92, ratio);
+      const mesh = getCachedBossMesh(r * 0.92, ratio);
       const roll = Math.sin(time * 1.4) * 0.24;
       const pitch = 0.28 + Math.cos(time * 1.1) * 0.08;
       renderMesh(
@@ -314,7 +339,7 @@ window.ZTypeEnemies3D = (() => {
 
     // Caça, Cruzador ou Fragata em 3D
     const wide = e.type === 'frigate' || e.type === 'cruiser';
-    const mesh = buildFighterMesh(r * (e.type === 'frigate' ? 1.05 : 0.92), wide);
+    const mesh = getCachedFighterMesh(r * (e.type === 'frigate' ? 1.05 : 0.92), wide);
     const roll = Math.sin(time * 2.5 + (e.id || 0)) * 0.34;
     const palette =
       e.type === 'frigate'

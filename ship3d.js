@@ -89,6 +89,19 @@ window.ZTypeShip3D = (() => {
     return `rgb(${rr},${gg},${bb})`;
   }
 
+  // Cache de malhas 3D por (form, isWingman) — ZERO realocação de geometria por frame!
+  const meshCache = new Map();
+
+  function getCachedShipMesh(shipForm, isWingman) {
+    const key = `${Math.max(1, Math.min(8, shipForm))}_${isWingman ? 1 : 0}`;
+    let cached = meshCache.get(key);
+    if (!cached) {
+      cached = buildShipMesh(shipForm, isWingman);
+      meshCache.set(key, cached);
+    }
+    return cached;
+  }
+
   // Constrói malha 3D paramétrica com 8 TRANSFORMAÇÕES ÉPICAS conforme o poder da nave (1 a 8)
   // Sistema de coordenadas local da nave:
   // X: direita (+) / esquerda (-)
@@ -351,7 +364,7 @@ window.ZTypeShip3D = (() => {
       accentHex = '#fde047';
     }
 
-    const mesh = buildShipMesh(shipForm, isWingman);
+    const mesh = getCachedShipMesh(shipForm, isWingman);
 
     // Inclinação 3D dinâmica baseada na velocidade e flutuação espacial
     const roll = Math.max(-0.62, Math.min(0.62, (vx / 350) * 0.55)) + Math.sin(time * 2.2 + (isWingman ? 1.8 : 0)) * 0.08;
@@ -375,7 +388,7 @@ window.ZTypeShip3D = (() => {
     // Direção de luz 3D (topo-esquerda-frente)
     const light = [-0.42, -0.52, 0.74];
 
-    // Desenha propulsores 3D atrás do casco (1 -> 2 -> 3 -> 4 -> 5 motores conforme transformação!)
+    // Desenha propulsores 3D sem criar LinearGradient por frame (camada externa + núcleo branco!)
     const thrusterOffsets =
       mesh.form >= 8 ? [-18 * mesh.scale, -9 * mesh.scale, 0, 9 * mesh.scale, 18 * mesh.scale] :
       mesh.form >= 5 ? [-15 * mesh.scale, -6 * mesh.scale, 6 * mesh.scale, 15 * mesh.scale] :
@@ -383,7 +396,10 @@ window.ZTypeShip3D = (() => {
       mesh.form === 2 ? [-6.5 * mesh.scale, 6.5 * mesh.scale] : [0];
     const flameLen = (15 + Math.min(mesh.form, 8) * 3.0 + Math.random() * 6) * mesh.scale;
     ctx.save();
-    for (const tx of thrusterOffsets) {
+    ctx.lineCap = 'round';
+    const flameCol = echoActive ? '#fde047' : accentHex;
+    for (let i = 0; i < thrusterOffsets.length; i++) {
+      const tx = thrusterOffsets[i];
       const pBase = rotatePoint([tx, mesh.tailY - 1, 0], pitch, roll, heading);
       const pTip = rotatePoint([tx, mesh.tailY + flameLen, -1], pitch, roll, heading);
       const d1 = fov / (fov - pBase[2]);
@@ -393,16 +409,20 @@ window.ZTypeShip3D = (() => {
       const ex = x + pTip[0] * d2;
       const ey = y + pTip[1] * d2;
 
-      const grad = ctx.createLinearGradient(bx, by, ex, ey);
-      grad.addColorStop(0, '#ffffff');
-      grad.addColorStop(0.45, echoActive ? '#fde047' : accentHex);
-      grad.addColorStop(1, 'rgba(0,0,0,0)');
-      ctx.strokeStyle = grad;
+      ctx.strokeStyle = flameCol;
+      ctx.globalAlpha = 0.65;
       ctx.lineWidth = 6.5 * mesh.scale;
-      ctx.lineCap = 'round';
       ctx.beginPath();
       ctx.moveTo(bx, by);
       ctx.lineTo(ex, ey);
+      ctx.stroke();
+
+      ctx.strokeStyle = '#ffffff';
+      ctx.globalAlpha = 0.92;
+      ctx.lineWidth = 2.6 * mesh.scale;
+      ctx.beginPath();
+      ctx.moveTo(bx, by);
+      ctx.lineTo(bx + (ex - bx) * 0.55, by + (ey - by) * 0.55);
       ctx.stroke();
     }
     ctx.restore();
@@ -477,10 +497,17 @@ window.ZTypeShip3D = (() => {
       ctx.stroke();
     }
 
-    // Brilho neon sutil no contorno do nariz/espinha dorsal
+    // Brilho neon simulado sem shadowBlur (2 traços leves = 10x mais rápido em iGPU!)
     ctx.strokeStyle = accentHex;
-    ctx.shadowColor = accentHex;
-    ctx.shadowBlur = 10;
+    ctx.globalAlpha = 0.35;
+    ctx.lineWidth = 4.2;
+    ctx.beginPath();
+    ctx.moveTo(projected[0].x, projected[0].y);
+    ctx.lineTo(projected[1].x, projected[1].y);
+    ctx.lineTo(projected[2].x, projected[2].y);
+    ctx.stroke();
+
+    ctx.globalAlpha = 1;
     ctx.lineWidth = 1.6;
     ctx.beginPath();
     ctx.moveTo(projected[0].x, projected[0].y);
@@ -503,9 +530,8 @@ window.ZTypeShip3D = (() => {
       ctx.restore();
     }
 
-    // Emblema sutil da Nave Aliada (anel holográfico "II")
+    // Emblema sutil da Nave Aliada (sem shadowBlur)
     if (isWingman) {
-      ctx.shadowBlur = 6;
       ctx.fillStyle = accentHex;
       ctx.font = '700 9px "Cascadia Code", Consolas, monospace';
       ctx.textAlign = 'center';

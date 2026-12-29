@@ -322,7 +322,87 @@ window.ZTypeWords = (() => {
     'sintetizar', 'sobrevoar', 'sondar', 'sonhar', 'suportar', 'sustentar',
     'teletransportar', 'temperar', 'testar', 'tocar', 'trabalhar', 'traçar',
     'transitar', 'treinar', 'trovejar', 'unificar', 'utilizar', 'validar',
-    'variar', 'vasculhar', 'velar', 'ventilar', 'verificar', 'viajar', 'voar'
+    'variar', 'vasculhar', 'velar', 'ventilar', 'verificar', 'viajar', 'voar',
+    'abraçar', 'acalmar', 'acordar', 'adaptar', 'admirar', 'adorar', 'afastar',
+    'afirmar', 'agarrar', 'agitar', 'agrupar', 'ajudar', 'alcançar', 'alegrar',
+    'alertar', 'alimentar', 'alinhar', 'aliviar', 'alongar', 'alterar', 'alternar',
+    'amar', 'ameaçar', 'ampliar', 'ancorar', 'andar', 'animar', 'anotar',
+    'apagar', 'apanhar', 'apoiar', 'apontar', 'aportar', 'apostar', 'apreciar',
+    'apresentar', 'apressar', 'aprovar', 'aproveitar', 'aquecer', 'armazenar',
+    'arrancar', 'arrastar', 'arriscar', 'arrumar', 'aspirar', 'assinar', 'associar',
+    'atacar', 'atirar', 'ativar', 'atravessar', 'atualizar', 'aumentar', 'autorizar',
+    'avaliar', 'avisar', 'avistar', 'batalhar', 'batizar', 'beijar', 'beneficiar',
+    'bloquear', 'boiar', 'bordar', 'brincar', 'buscar', 'caminhar', 'cancelar',
+    'cantar', 'capacitar', 'caprichar', 'carregar', 'casar', 'cativar', 'causar',
+    'cavar', 'celebrar', 'centralizar', 'cercar', 'chamar', 'chegar', 'cheirar',
+    'chorar', 'circular', 'citar', 'clamar', 'classificar', 'clonar', 'cobrar',
+    'colaborar', 'coletar', 'colocar', 'comemorar', 'começar', 'comentar',
+    'comparar', 'compartilhar', 'compensar', 'completar', 'complicar', 'comprar',
+    'comprovar', 'comunicar', 'concordar', 'condenar', 'condensar', 'conduzir',
+    'confiar', 'configurar', 'confirmar', 'confrontar', 'congelar', 'congregar',
+    'conservar', 'considerar', 'consolar', 'consolidar', 'constatar', 'consultar',
+    'contar', 'contemplar', 'continuar', 'contratar', 'conversar', 'convidar',
+    'copiar', 'coroar', 'cortar', 'costurar', 'cozinhar', 'criar', 'criticar',
+    'cruzar', 'cuidar', 'cultivar', 'curar', 'curvar', 'custar', 'dançar',
+    'datar', 'declarar', 'decorar', 'dedicar', 'deformar', 'deitar', 'deixar',
+    'delegar', 'demonstrar', 'demorar', 'depender', 'depositar', 'derrubar',
+    'desafiar', 'desarmar', 'descansar', 'descarregar', 'descascar', 'desconfiar',
+    'desconectar', 'desejar', 'desenhar', 'desfilar', 'designar', 'deslizar',
+    'deslocar', 'desmontar', 'despachar', 'despejar', 'destacar', 'destinar',
+    'detalhar', 'detectar', 'determinar', 'devorar', 'dialogar', 'dificultar',
+    'digitar', 'dilatar', 'direcionar', 'disputar', 'dissipar', 'distanciar',
+    'divulgar', 'dobrar', 'documentar', 'doar', 'domar', 'dosar', 'dourar',
+    'drenar', 'duplicar', 'durar', 'duvidar', 'economizar', 'edificar', 'editar',
+    'educar', 'efetuar', 'elaborar', 'eletrizar', 'elogiar', 'embarcar', 'embalar',
+    'emendar', 'empilhar', 'empregar', 'emprestar', 'empurrar', 'encantar',
+    'encarar', 'encerrar', 'encostar', 'encontrar', 'encorajar', 'encurtar',
+    'enfrentar', 'engajar', 'enganar', 'engatar', 'englobar', 'engrandecer',
+    'enrolar', 'ensaiar', 'ensinar', 'entrar', 'entregar', 'entrevistar',
+    'enumerar', 'enviar', 'enxergar', 'equipar', 'errar', 'escalar', 'escanear',
+    'escavar', 'escutar', 'esforçar', 'esfriar', 'esgotar', 'esmagar', 'espalhar',
+    'espantar', 'espelhar', 'esperar', 'espiar', 'espirrar', 'esquentar', 'esquivar',
+    'estacionar', 'estalar', 'estampar', 'estimar', 'estimular', 'estirar',
+    'estocar', 'estourar', 'estudar', 'eternizar', 'evacuar', 'evitar', 'exagerar',
+    'exaltar', 'examinar', 'excitar', 'exclamar', 'executar', 'exercitar',
+    'exilar', 'explicar', 'exportar', 'expressar', 'expulsar', 'fabricar',
+    'facilitar', 'falar', 'falhar', 'faltar', 'familiarizar', 'fascinar', 'fatiar',
+    'faturar', 'fechar', 'felicitar', 'fermentar', 'festejar', 'figurar', 'filmar',
+    'finalizar', 'financiar', 'firmar', 'fiscalizar', 'fitar', 'fixar', 'flertar',
+    'focar', 'folhear', 'fomentar', 'forçar', 'forjar', 'formar', 'formatar',
+    'formular', 'fotografar', 'fraturar', 'frear', 'frequentar', 'frisar', 'fritar',
+    'frustrar', 'fumar', 'funcionar', 'fundar', 'furar', 'furtar', 'fusionar',
+    'gabar', 'galopar', 'ganhar', 'garimpar', 'gastar', 'gelar', 'generalizar',
+    'gerenciar', 'germinar', 'gesticular', 'glorificar', 'gostar', 'gotejar',
+    'governar', 'gravar', 'gritar', 'grudar', 'guardar', 'guerrear', 'habitar',
+    'habituar', 'herdar', 'hesitar', 'hidratar', 'homenagear', 'honrar', 'hospedar',
+    'idealizar', 'identificar', 'ignorar', 'igualar', 'ilustrar', 'imigrar',
+    'imitar', 'imobilizar', 'implantar', 'implementar', 'implicar', 'implorar',
+    'importar', 'impregnar', 'impressionar', 'improvisar', 'inaugurar', 'incendiar',
+    'incentivar', 'inclinar', 'incomodar', 'incorporar', 'incrementar', 'indagar',
+    'indicar', 'indignar', 'individualizar', 'industrializar', 'infiltrar', 'inflamar',
+    'inflar', 'influenciar', 'informar', 'ingressar', 'iniciar', 'injetar', 'inovar',
+    'inquietar', 'inspecionar', 'instalar', 'instaurar', 'instigar', 'instrumentar',
+    'insultar', 'intensificar', 'intercalar', 'interessar', 'interligar', 'internar',
+    'interpretar', 'interrogar', 'intimar', 'intimidar', 'intitular', 'inundar',
+    'inventar', 'investigar', 'ionizar', 'irrigar', 'irritar', 'isolar', 'jantar',
+    'jogar', 'jornadear', 'jubilar', 'julgar', 'juntar', 'jurar', 'justificar',
+    'labutar', 'lacrar', 'ladrilhar', 'lamentar', 'lanchar', 'lapidar', 'largar',
+    'lascar', 'lavar', 'lavrar', 'lecionar', 'legalizar', 'legislar', 'lembrar',
+    'lesionar', 'levantar', 'levar', 'liberar', 'licenciar', 'lidar', 'liderar',
+    'ligar', 'limitar', 'limpar', 'linchar', 'liquidar', 'listar', 'livrar',
+    'lixar', 'localizar', 'locomover', 'lograr', 'lotar', 'louvar', 'lubrificar',
+    'lucrar', 'lutar', 'machucar', 'madrugar', 'magnetizar', 'majorar', 'malhar',
+    'manchar', 'mandar', 'manejar', 'manifestar', 'manipular', 'manobrar', 'maquiar',
+    'maravilhar', 'marcar', 'marchar', 'martelar', 'mascarar', 'massagear', 'mastigar',
+    'matar', 'matricular', 'maturar', 'maximizar', 'mecanizar', 'mediar', 'medicar',
+    'melhorar', 'memorizar', 'mencionar', 'mensurar', 'mergulhar', 'mesclar',
+    'metalizar', 'metralhar', 'migrar', 'militar', 'mimar', 'minar', 'minerar',
+    'minimizar', 'ministrar', 'misturar', 'mitigar', 'mobilizar', 'modelar',
+    'moderar', 'modernizar', 'modificar', 'moldar', 'molhar', 'montar', 'morar',
+    'mordiscar', 'mostrar', 'motivar', 'motorizar', 'movimentar', 'mudar', 'multar',
+    'multiplicar', 'murmurar', 'mutilar', 'nadar', 'namorar', 'narrar', 'naturalizar',
+    'naufragar', 'necessitar', 'negar', 'negociar', 'neutralizar', 'nivelar',
+    'nomear', 'normalizar', 'nortear', 'notar', 'noticiar', 'notificar', 'numerar'
   ].filter((v) => v.endsWith('ar'));
 
   const regularErVerbs = [
@@ -421,18 +501,34 @@ window.ZTypeWords = (() => {
   function buildMorphologicalWords() {
     const out = [];
 
-    // 1. Conjugações regulares (-ar, -er, -ir)
+    // 1. Conjugações regulares (-ar, -er, -ir) com tempos ricos do português
     for (const v of regularArVerbs) {
       const stem = v.slice(0, -2);
-      out.push(v, stem + 'o', stem + 'a', stem + 'am', stem + 'amos', stem + 'ou', stem + 'ava', stem + 'avam', stem + 'arei', stem + 'ará', stem + 'ando', stem + 'ado', stem + 'ada', stem + 'ados', stem + 'ador', stem + 'ação');
+      out.push(
+        v, stem + 'o', stem + 'as', stem + 'a', stem + 'am', stem + 'amos',
+        stem + 'ou', stem + 'aram', stem + 'ava', stem + 'avam', stem + 'ávamos',
+        stem + 'arei', stem + 'ará', stem + 'arão', stem + 'aria', stem + 'ariam',
+        stem + 'ando', stem + 'ado', stem + 'ada', stem + 'ados', stem + 'adas',
+        stem + 'ador', stem + 'adora', stem + 'ação'
+      );
     }
     for (const v of regularErVerbs) {
       const stem = v.slice(0, -2);
-      out.push(v, stem + 'o', stem + 'e', stem + 'em', stem + 'emos', stem + 'eu', stem + 'ia', stem + 'iam', stem + 'erei', stem + 'erá', stem + 'endo', stem + 'ido', stem + 'ida', stem + 'idos');
+      out.push(
+        v, stem + 'o', stem + 'es', stem + 'e', stem + 'em', stem + 'emos',
+        stem + 'eu', stem + 'eram', stem + 'ia', stem + 'iam', stem + 'íamos',
+        stem + 'erei', stem + 'erá', stem + 'erão', stem + 'eria', stem + 'eriam',
+        stem + 'endo', stem + 'ido', stem + 'ida', stem + 'idos', stem + 'idas'
+      );
     }
     for (const v of regularIrVerbs) {
       const stem = v.slice(0, -2);
-      out.push(v, stem + 'e', stem + 'em', stem + 'imos', stem + 'iu', stem + 'ia', stem + 'iam', stem + 'irei', stem + 'irá', stem + 'indo', stem + 'ido', stem + 'ida', stem + 'idos');
+      out.push(
+        v, stem + 'es', stem + 'e', stem + 'em', stem + 'imos',
+        stem + 'iu', stem + 'iram', stem + 'ia', stem + 'iam', stem + 'íamos',
+        stem + 'irei', stem + 'irá', stem + 'irão', stem + 'iria', stem + 'iriam',
+        stem + 'indo', stem + 'ido', stem + 'ida', stem + 'idos', stem + 'idas'
+      );
     }
 
     // 2. Advérbios autênticos (-mente)

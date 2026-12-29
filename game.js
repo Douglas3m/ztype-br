@@ -425,7 +425,14 @@
   // Estado principal do jogo
   let width = window.innerWidth;
   let height = window.innerHeight;
-  let dpr = Math.min(window.devicePixelRatio || 1, 2);
+  let dynamicScale = 1.0; // Escala adaptativa (1.0 -> 0.85 -> 0.75) para manter 30-60 FPS em iGPU
+  let fpsAvg = 60;
+  let fpsLowTime = 0;
+  let fpsHighTime = 0;
+  let dpr = Math.min(window.devicePixelRatio || 1, 1.25) * dynamicScale;
+  let lastFocusDockKey = '';
+  let cachedMonoCharW = 0;
+  let waveStartScore = 0;
 
   let state = 'menu'; // 'menu' | 'playing' | 'paused' | 'gameover'
   let difficulty = 'medium';
@@ -452,7 +459,7 @@
     unlockedNotified: false
   };
 
-  const MAX_ATOMS = 50;
+  const MAX_ORBIT_ATOMS = 12;
   let radioactiveWaveTimer = 3.2;
   let lastShipForm = 1;
 
@@ -478,26 +485,62 @@
     return 1;
   }
 
-  function getAtomOrbitRadius() {
-    // Raio de alcance ampliado que cresce com o número de átomos (de 65px até 122px com 50 átomos!)
-    return 64 + Math.min(58, player.atoms * 1.15);
+  function getTotalAtomPower() {
+    return player.atoms + (player.atomLives || 0) * MAX_ORBIT_ATOMS + (player.atomReserve || 0);
   }
 
-  function getRadioactiveColor(atoms) {
-    if (atoms >= 40) return '#bef264'; // Nuclear Crítico
-    if (atoms >= 25) return '#a3e635'; // Verde-Limão Radioativo Forte
-    if (atoms >= 12) return '#4ade80'; // Verde Radioativo
-    return '#38f2ff';                  // Ciano Atômico
+  function addAtoms(amount, x = player.x, y = player.y - 24, label = '') {
+    if (amount <= 0) return;
+    let remaining = amount;
+    if (player.atoms < MAX_ORBIT_ATOMS) {
+      const space = MAX_ORBIT_ATOMS - player.atoms;
+      const toOrbit = Math.min(space, remaining);
+      player.atoms += toOrbit;
+      remaining -= toOrbit;
+    }
+    if (remaining > 0) {
+      player.atomReserve = (player.atomReserve || 0) + remaining;
+      while (player.atomReserve >= MAX_ORBIT_ATOMS) {
+        player.atomReserve -= MAX_ORBIT_ATOMS;
+        player.atomLives = (player.atomLives || 0) + 1;
+        AudioFX.playUpgrade();
+        spawnFloatingText(
+          player.x,
+          player.y - 92,
+          `☢️ +1 VIDA ATÔMICA! (Total: ${player.atomLives})`,
+          '#bef264'
+        );
+      }
+    }
+    if (label) {
+      const power = getTotalAtomPower();
+      const icon = power >= 15 ? '☢️' : '⚛️';
+      spawnFloatingText(x, y, `+${amount} ${icon} ${label}`, getRadioactiveColor(power));
+    }
+  }
+
+  function getAtomOrbitRadius() {
+    // Raio de alcance ampliado que cresce com o poder atômico total (de 66px até 118px!)
+    const power = Math.min(60, getTotalAtomPower());
+    return 66 + Math.min(52, power * 0.9);
+  }
+
+  function getRadioactiveColor(atomPower) {
+    if (atomPower >= 36) return '#bef264'; // Nuclear Crítico
+    if (atomPower >= 24) return '#a3e635'; // Verde-Limão Radioativo Forte
+    if (atomPower >= 12) return '#4ade80'; // Verde Radioativo
+    return '#38f2ff';                      // Ciano Atômico
   }
 
   // Dispara ondas radioativas de longo alcance que atingem inimigos de longe!
   function emitRadioactiveWave(originX, originY, isHitCounter = false) {
-    if (player.atoms <= 0) return;
-    const atoms = player.atoms;
-    const radColor = getRadioactiveColor(atoms);
-    const waveCount = atoms >= 35 ? 3 : atoms >= 15 ? 2 : 1;
-    const maxRange = (isHitCounter ? 240 : 185) + atoms * (isHitCounter ? 9.2 : 6.8);
-    const letterDamage = atoms >= 36 ? 3 : atoms >= 18 ? 2 : 1;
+    const power = getTotalAtomPower();
+    if (power <= 0) return;
+    const clampedPower = Math.min(60, power);
+    const radColor = getRadioactiveColor(clampedPower);
+    const waveCount = clampedPower >= 36 ? 3 : clampedPower >= 15 ? 2 : 1;
+    const maxRange = (isHitCounter ? 240 : 185) + clampedPower * (isHitCounter ? 8.2 : 6.2);
+    const letterDamage = clampedPower >= 36 ? 3 : clampedPower >= 18 ? 2 : 1;
 
     for (let w = 0; w < waveCount; w++) {
       shockwaves.push({
@@ -507,11 +550,11 @@
         maxRadius: maxRange + w * 38,
         alpha: isHitCounter ? 0.92 : 0.72,
         color: radColor,
-        isEmp: atoms >= 25
+        isEmp: clampedPower >= 24
       });
     }
 
-    if (isHitCounter && atoms >= 10) {
+    if (isHitCounter && clampedPower >= 10) {
       spawnFloatingText(
         originX,
         originY - 76,
@@ -521,7 +564,6 @@
       AudioFX.playShieldHit();
     }
 
-    // Atinge inimigos de longe dentro do alcance radioativo!
     for (const e of [...enemies]) {
       if (!e || e._destroyed || !isEnemyVisible(e, false)) continue;
       const dist = Math.hypot(e.x - originX, e.y - originY);
@@ -618,7 +660,7 @@
       desc: '+3 Átomos 360° imediatos e +1 Átomo automático ao iniciar cada onda.',
       rarity: 'rare',
       rarityLabel: 'RARA',
-      apply: () => { activePerks.atomsPerWave++; player.atoms = Math.min(MAX_ATOMS, player.atoms + 3); }
+      apply: () => { activePerks.atomsPerWave++; addAtoms(3, player.x, player.y - 40, 'FORJA ATÔMICA'); }
     },
     {
       id: 'life_boost',
@@ -943,12 +985,15 @@
   function resize() {
     width = window.innerWidth;
     height = window.innerHeight;
-    dpr = Math.min(window.devicePixelRatio || 1, 2);
-    canvas.width = Math.floor(width * dpr);
-    canvas.height = Math.floor(height * dpr);
+    // Escala adaptativa segura para PCs sem GPU dedicada (Intel HD/UHD, AMD Vega)
+    const baseDpr = Math.min(window.devicePixelRatio || 1, 1.25);
+    dpr = Math.max(0.65, baseDpr * dynamicScale);
+    canvas.width = Math.max(1, Math.floor(width * dpr));
+    canvas.height = Math.max(1, Math.floor(height * dpr));
     canvas.style.width = `${width}px`;
     canvas.style.height = `${height}px`;
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    cachedMonoCharW = 0;
 
     player.x = Math.max(36, Math.min(width - 36, player.x || width / 2));
     player.y = Math.max(120, Math.min(height - 44, player.y || height - 66));
@@ -1122,8 +1167,20 @@
       color = '#ff3b6b';
       points = 1200;
       lifeGain = 80;
-      damage = 60;
-      phasesTotal = Math.min(5, 2 + Math.floor(wave / 5));
+      damage = 65;
+      phasesTotal = Math.min(8, 3 + Math.floor(wave / 5));
+    }
+
+    // Inimigos fortes multi-palavra (exigem digitar 2, 3, 4 ou 5 vezes conforme a nave fica poderosa!)
+    let wordsTotal = 1;
+    if (type !== 'boss' && type !== 'missile' && type !== 'treasure' && type !== 'meteor') {
+      if (type === 'frigate') {
+        wordsTotal = wave >= 20 ? 5 : wave >= 14 ? 4 : wave >= 8 ? 3 : wave >= 4 ? 2 : 1;
+      } else if (type === 'cruiser') {
+        wordsTotal = wave >= 22 ? 4 : wave >= 14 ? 3 : wave >= 7 ? 2 : 1;
+      } else if (type === 'fighter' || type === 'interceptor') {
+        wordsTotal = wave >= 24 ? 3 : wave >= 13 ? 2 : (mutators.earlyconv && wave >= 5 ? 2 : 1);
+      }
     }
 
     const launchSide = opts.launchSide || (Math.random() < 0.5 ? -1 : 1);
@@ -1168,8 +1225,10 @@
       // Fases de múltiplas palavras para Chefes e Convergência (Onda 20+)
       phasesTotal,
       phasesRemaining: phasesTotal,
+      wordsTotal,
+      wordsRemaining: wordsTotal,
       tier,
-      convergePending: (mutators.earlyconv ? wave >= 5 : wave >= 20) && type !== 'boss' && type !== 'missile',
+      convergePending: wordsTotal > 1,
       convergedOnce: false,
       totalLetters: word.length,
       countsForWave: type !== 'missile' && type !== 'treasure' && type !== 'meteor',
@@ -1259,9 +1318,25 @@
       }
     }
 
+    // Ao passar de onda: os pontos ganhos na onda retornam em Átomos (até 12 + Vidas Atômicas) e Escudo!
+    if (waveNum > 1) {
+      const waveEarned = Math.max(0, score - waveStartScore);
+      const bonusAtoms = Math.max(1, Math.min(12, Math.floor(waveEarned / 450)));
+      const bonusShield = Math.max(1, Math.min(3, Math.floor(waveEarned / 1600) + 1));
+      addAtoms(bonusAtoms);
+      grantOuterShield(bonusShield, 'RETORNO DA ONDA');
+      spawnFloatingText(
+        player.x,
+        player.y - 116,
+        `✨ PONTOS → +${bonusAtoms} ⚛️ ÁTOMOS • +${bonusShield} 🛡️ ESCUDO!`,
+        '#38f2ff'
+      );
+    }
+    waveStartScore = score;
+
     // Carta Forja Atômica: +Átomos a cada nova onda
     if (waveNum > 1 && activePerks.atomsPerWave > 0) {
-      player.atoms = Math.min(MAX_ATOMS, player.atoms + activePerks.atomsPerWave);
+      addAtoms(activePerks.atomsPerWave);
     }
 
     // A cada 3 ondas ganha +1 carga EMP e +1 carga Sentinela
@@ -1339,6 +1414,8 @@
           life: player.life,
           outerShield: player.outerShield,
           atoms: player.atoms,
+          atomLives: player.atomLives || 0,
+          atomReserve: player.atomReserve || 0,
           weaponAcc: player.weaponAcc,
           weaponLevel: player.weaponLevel
         },
@@ -1459,7 +1536,10 @@
     player.recoil = 0;
     player.life = Math.max(20, Number(saved.player?.life || DIFFICULTIES[difficulty].startLife));
     player.outerShield = Number(saved.player?.outerShield || 0);
-    player.atoms = Number(saved.player?.atoms ?? 3);
+    player.atoms = Math.min(MAX_ORBIT_ATOMS, Number(saved.player?.atoms ?? 3));
+    player.atomLives = Number(saved.player?.atomLives || 0);
+    player.atomReserve = Number(saved.player?.atomReserve || 0);
+    waveStartScore = score;
     player.weaponAcc = Number(saved.player?.weaponAcc || 0);
     player.weaponLevel = Math.max(1, Number(saved.player?.weaponLevel || wave));
     lastShipForm = getShipForm(player.weaponLevel);
@@ -1561,10 +1641,8 @@
       AudioFX.playPickup();
       spawnFloatingText(p.x, p.y - 10, `+1 ⚡ EMP${suffix}`, '#ff9f1c');
     } else if (p.type === 'atom') {
-      player.atoms = Math.min(MAX_ATOMS, player.atoms + 2);
       AudioFX.playShieldGain();
-      const radIcon = player.atoms >= 15 ? '☢️' : '⚛️';
-      spawnFloatingText(p.x, p.y - 12, `+2 ${radIcon} ÁTOMOS (${player.atoms}/${MAX_ATOMS})!${suffix}`, getRadioactiveColor(player.atoms));
+      addAtoms(2, p.x, p.y - 12, `ÁTOMOS${suffix}`);
     } else if (p.type === 'accumulator') {
       player.weaponAcc++;
       beamCharge = Math.min(100, beamCharge + 35);
@@ -1641,6 +1719,9 @@
     player.life = diff.startLife;
     player.outerShield = 0;
     player.atoms = mutators.noatoms ? 0 : 3;
+    player.atomLives = 0;
+    player.atomReserve = 0;
+    waveStartScore = 0;
     player.weaponAcc = 0;
     player.weaponLevel = 1;
     lastShipForm = 1;
@@ -1766,7 +1847,7 @@
   function fireAtomicSpecial() {
     if (state !== 'playing' || player.weaponAcc < 3) return false;
     player.weaponAcc -= 3;
-    player.atoms = Math.min(MAX_ATOMS, player.atoms + 3);
+    addAtoms(3);
     AudioFX.playAtomicSpecial();
     triggerShake(0.5, 11);
 
@@ -2035,8 +2116,22 @@
       return;
     }
 
-    const dmg = collidingEnemy.damage || 25;
+    const dmgScale = 1 + Math.min(2.6, (wave - 1) * 0.14);
+    const dmg = Math.round((collidingEnemy.damage || 25) * dmgScale);
     player.life = Math.max(0, player.life - dmg);
+
+    // Se a vida chegar a 0, tenta consumir 1 Vida Atômica (cada 12 átomos extras) para reviver!
+    if (player.life <= 0 && (player.atomLives || 0) > 0) {
+      player.atomLives--;
+      player.atoms = MAX_ORBIT_ATOMS;
+      player.life = 70;
+      AudioFX.playAtomicSpecial();
+      triggerShake(0.45, 10);
+      emitRadioactiveWave(player.x, player.y, true);
+      spawnFloatingText(player.x, player.y - 70, `☢️ VIDA ATÔMICA ATIVADA! (Restam ${player.atomLives})`, '#bef264');
+      updateHUD();
+      return;
+    }
 
     if (player.life <= 0) {
       updateHUD();
@@ -2096,7 +2191,10 @@
     hudLife.textContent = `❤️ ${player.life.toLocaleString('pt-BR')}`;
     hudLife.classList.toggle('low', player.life <= 35 && player.outerShield === 0);
     hudOuterShield.textContent = `🛡️ ${player.outerShield}`;
-    hudAtoms.textContent = player.atoms >= 15 ? `☢️ ${player.atoms}` : `⚛️ ${player.atoms}`;
+    const totalAtomPower = getTotalAtomPower();
+    const atomIcon = totalAtomPower >= 15 ? '☢️' : '⚛️';
+    const atomLivesTag = (player.atomLives || 0) > 0 ? ` (+${player.atomLives})` : '';
+    hudAtoms.textContent = `${atomIcon} ${player.atoms}${atomLivesTag}`;
     if (letterEchoTimer > 0) {
       hudEchoWrap.hidden = false;
       hudEcho.textContent = `⚡ ${Math.ceil(letterEchoTimer)}s`;
@@ -2155,7 +2253,7 @@
     waveProgressFill.style.width = `${pct}%`;
     waveProgressText.textContent = `${waveClearedCount} / ${waveTotalCount}`;
 
-    // Barra de vida do Chefe
+    // Barra de vida CONTÍNUA do Chefe (diminui suavemente a cada letra digitada!)
     const activeBoss = enemies.find((e) => e.type === 'boss');
     if (activeBoss && state === 'playing') {
       bossHud.hidden = false;
@@ -2163,8 +2261,11 @@
         typeof generateBossTitle === 'function'
           ? `${generateBossTitle(wave)} • SETOR ${String(sector.num).padStart(2, '0')}`
           : `NAVE-MÃE • SETOR 0${sector.num}`;
-      bossHudPhases.textContent = `${activeBoss.phasesRemaining} / ${activeBoss.phasesTotal}`;
-      const hpPct = Math.round((activeBoss.phasesRemaining / activeBoss.phasesTotal) * 100);
+      const curRemain = countUnhitLetters(activeBoss);
+      const curLen = Math.max(1, activeBoss.word.length);
+      const exactRatio = Math.max(0, Math.min(1, ((activeBoss.phasesRemaining - 1) + (curRemain / curLen)) / activeBoss.phasesTotal));
+      const hpPct = Math.round(exactRatio * 100);
+      bossHudPhases.textContent = `HP ${hpPct}% • FASE ${activeBoss.phasesRemaining}/${activeBoss.phasesTotal}`;
       bossBarFill.style.width = `${hpPct}%`;
     } else {
       bossHud.hidden = true;
@@ -2786,9 +2887,10 @@
       return;
     }
 
-    // A partir da Onda 20: naves convergem em uma 2ª palavra antes de serem destruídas!
-    if (enemy.convergePending) {
-      enemy.convergePending = false;
+    // Inimigos fortes multi-palavra (exigem digitar 2, 3, 4 ou 5 vezes conforme o nível!)
+    if (enemy.type !== 'boss' && (enemy.wordsRemaining || 1) > 1) {
+      enemy.wordsRemaining--;
+      enemy.convergePending = enemy.wordsRemaining > 1;
       enemy.convergedOnce = true;
       const forbidden = getActiveFirstLetters();
       const nextWord = pickWord(enemy.tier || 'medium', forbidden) || pickWord('short', forbidden);
@@ -2796,18 +2898,18 @@
       enemy.totalLetters = (enemy.totalLetters || 0) + enemy.word.length;
       enemy.hadMiss = false;
       enemy.hitFlash = 0.25;
-      enemy.y = Math.max(48, enemy.y - 48);
+      enemy.y = Math.max(48, enemy.y - 44);
 
       AudioFX.playForceToggle();
       shockwaves.push({
         x: enemy.x,
         y: enemy.y,
         radius: 10,
-        maxRadius: 68,
-        alpha: 0.85,
-        color: '#34d399'
+        maxRadius: 64,
+        alpha: 0.8,
+        color: '#ff9f1c'
       });
-      spawnFloatingText(enemy.x, enemy.y - 22, '↻ CONVERGIU!', '#34d399');
+      spawnFloatingText(enemy.x, enemy.y - 22, `🛡️ BLINDAGEM ${enemy.wordsRemaining}/${enemy.wordsTotal}`, '#ff9f1c');
       if (lockedEnemy && lockedEnemy.id === enemy.id) {
         lockedEnemy = null;
       }
@@ -2843,7 +2945,8 @@
     }
     lifeBonus = Math.round(lifeBonus * (activePerks.lifeMult || 1));
     score += gained;
-    player.life += lifeBonus;
+    const maxLifeCap = 240 + wave * 14 + (activePerks.lifeMult > 1 ? 100 : 0);
+    player.life = Math.min(maxLifeCap, player.life + lifeBonus);
 
     // Carta Explosão em Cadeia: inimigo destruído arranca 1 letra de vizinhos próximos!
     if (activePerks.novaBlast > 0) {
@@ -3416,18 +3519,19 @@
       }
     }
 
-    // Defesa 360° em Átomos Orbitais (até 50 átomos, raio ampliado e radioatividade crescente!):
-    player.atomAngle += (prefersReducedMotion ? 1.0 : 3.2 + player.atoms * 0.04) * dt;
+    // Defesa 360° em Átomos Orbitais (até 12 em órbita + Vidas Atômicas acumuladas a cada 12!):
+    const atomPower = getTotalAtomPower();
+    player.atomAngle += (prefersReducedMotion ? 1.0 : 3.2 + Math.min(3, atomPower * 0.04)) * dt;
     if (player.atomHitCooldown > 0) player.atomHitCooldown -= dt;
     if (player.atoms > 0) {
       const atomRadius = getAtomOrbitRadius();
-      const radColor = getRadioactiveColor(player.atoms);
+      const radColor = getRadioactiveColor(atomPower);
 
-      // Ondas radioativas passivas de longo alcance quando >= 10 átomos
-      if (player.atoms >= 10) {
+      // Ondas radioativas passivas de longo alcance quando poder atômico >= 10
+      if (atomPower >= 10) {
         radioactiveWaveTimer -= dt;
         if (radioactiveWaveTimer <= 0) {
-          radioactiveWaveTimer = Math.max(1.5, 4.4 - player.atoms * 0.055);
+          radioactiveWaveTimer = Math.max(1.6, 4.4 - Math.min(50, atomPower) * 0.055);
           emitRadioactiveWave(player.x, player.y, false);
         }
       }
@@ -3963,15 +4067,20 @@
       ctx.restore();
     }
 
-    // Lasers
+    // Lasers (glow leve em 2 camadas sem shadowBlur de CPU!)
     for (const l of lasers) {
       const alpha = l.life / l.maxLife;
       ctx.save();
       ctx.strokeStyle = l.color;
+      ctx.globalAlpha = alpha * 0.35;
+      ctx.lineWidth = (l.width || 3) + 4;
+      ctx.beginPath();
+      ctx.moveTo(l.x, l.y);
+      ctx.lineTo(l.targetX, l.targetY);
+      ctx.stroke();
+
       ctx.globalAlpha = alpha;
       ctx.lineWidth = l.width || 3;
-      ctx.shadowColor = l.color;
-      ctx.shadowBlur = 12;
       ctx.beginPath();
       ctx.moveTo(l.x, l.y);
       ctx.lineTo(l.targetX, l.targetY);
@@ -4085,12 +4194,10 @@
       ctx.restore();
     }
 
-    // Rebound Lasers azuis
+    // Rebound Lasers azuis (sem shadowBlur)
     for (const rb of reboundBolts) {
       ctx.save();
       ctx.strokeStyle = '#38bdf8';
-      ctx.shadowColor = '#38bdf8';
-      ctx.shadowBlur = 10;
       ctx.lineWidth = 3.2;
       ctx.beginPath();
       ctx.moveTo(rb.x, rb.y);
@@ -4099,14 +4206,12 @@
       ctx.restore();
     }
 
-    // Mísseis por letra do jogador
+    // Mísseis por letra do jogador (sem shadowBlur)
     for (const m of playerMissiles) {
       ctx.save();
       ctx.translate(m.x, m.y);
       ctx.rotate(Math.atan2(m.vy, m.vx) + Math.PI / 2);
       ctx.fillStyle = '#38f2ff';
-      ctx.shadowColor = '#38f2ff';
-      ctx.shadowBlur = 10;
       ctx.beginPath();
       ctx.moveTo(0, -10);
       ctx.lineTo(5, 6);
@@ -4270,33 +4375,30 @@
     ctx.lineWidth = player.life > 35 ? 2 : 1.6;
     ctx.stroke();
 
-    // Órbitas Atômicas 360° (até 50 átomos, raio crescente e brilho radioativo progressivo!)
+    // Órbitas Atômicas 360° (até 12 elétrons leves em órbita — ZERO shadowBlur! Radioatividade cresce com Vidas Atômicas!)
     if (player.atoms > 0) {
       const orbitR = getAtomOrbitRadius();
-      const radColor = getRadioactiveColor(player.atoms);
-      const radIntensity = Math.min(1, player.atoms / MAX_ATOMS);
+      const atomPower = getTotalAtomPower();
+      const radColor = getRadioactiveColor(atomPower);
+      const radIntensity = Math.min(1, atomPower / 48);
 
-      // Aura radioativa nuclear pulsante a partir de 10+ átomos
-      if (player.atoms >= 10) {
+      // Aura radioativa nuclear leve (círculo translúcido sem gradiente pesado)
+      if (atomPower >= 10) {
         ctx.save();
-        const radGlow = ctx.createRadialGradient(player.x, player.y, orbitR * 0.35, player.x, player.y, orbitR * 1.18);
-        radGlow.addColorStop(0, `rgba(163, 230, 53, ${(0.06 + radIntensity * 0.14).toFixed(3)})`);
-        radGlow.addColorStop(0.65, `rgba(132, 204, 22, ${(0.04 + radIntensity * 0.1).toFixed(3)})`);
-        radGlow.addColorStop(1, 'rgba(0, 0, 0, 0)');
-        ctx.fillStyle = radGlow;
+        ctx.fillStyle = `rgba(163, 230, 53, ${(0.05 + radIntensity * 0.09).toFixed(3)})`;
         ctx.beginPath();
-        ctx.arc(player.x, player.y, orbitR * 1.18, 0, Math.PI * 2);
+        ctx.arc(player.x, player.y, orbitR * 1.08, 0, Math.PI * 2);
         ctx.fill();
         ctx.restore();
       }
 
-      const rings = Math.min(6, Math.max(1, Math.ceil(player.atoms / 4)));
+      const rings = Math.min(4, Math.max(1, Math.ceil(player.atoms / 3)));
       for (let r = 0; r < rings; r++) {
         ctx.save();
         ctx.translate(player.x, player.y);
         ctx.rotate((r * Math.PI) / rings + player.atomAngle * 0.22);
-        ctx.strokeStyle = player.atoms >= 15 ? `rgba(163, 230, 53, ${0.22 + radIntensity * 0.3})` : 'rgba(56, 242, 255, 0.3)';
-        ctx.lineWidth = 1.4 + radIntensity * 0.8;
+        ctx.strokeStyle = atomPower >= 12 ? `rgba(163, 230, 53, ${(0.24 + radIntensity * 0.28).toFixed(2)})` : 'rgba(56, 242, 255, 0.3)';
+        ctx.lineWidth = 1.4 + radIntensity * 0.6;
         ctx.beginPath();
         ctx.ellipse(0, 0, orbitR, orbitR * 0.44, 0, 0, Math.PI * 2);
         ctx.stroke();
@@ -4311,18 +4413,20 @@
         const ax = player.x + lx * Math.cos(tilt) - ly * Math.sin(tilt);
         const ay = player.y + lx * Math.sin(tilt) + ly * Math.cos(tilt);
 
-        ctx.save();
+        // Glow simulado sem shadowBlur (halo translúcido + núcleo brilhante)
         ctx.fillStyle = radColor;
-        ctx.shadowColor = radColor;
-        ctx.shadowBlur = 8 + radIntensity * 8;
+        ctx.globalAlpha = 0.32;
         ctx.beginPath();
-        ctx.arc(ax, ay, player.atoms > 25 ? 3.8 : 4.5, 0, Math.PI * 2);
+        ctx.arc(ax, ay, 7.5, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.globalAlpha = 1;
+        ctx.beginPath();
+        ctx.arc(ax, ay, 4.2, 0, Math.PI * 2);
         ctx.fill();
         ctx.fillStyle = '#ffffff';
         ctx.beginPath();
         ctx.arc(ax, ay, 1.7, 0, Math.PI * 2);
         ctx.fill();
-        ctx.restore();
       }
     }
 
@@ -4820,7 +4924,13 @@
     const fontSize = isLocked ? 16 : e.type === 'boss' ? 16 : 14;
     ctx.font = `700 ${fontSize}px "Cascadia Code", Consolas, monospace`;
 
-    const totalWidth = ctx.measureText(e.word).width;
+    // Largura monoespaçada cacheada (evita chamar measureText por caractere em todo frame!)
+    if (!cachedMonoCharW) {
+      cachedMonoCharW = ctx.measureText('W').width / fontSize;
+    }
+    const charW = cachedMonoCharW * fontSize;
+    const armorTag = e.type !== 'boss' && (e.wordsRemaining || 1) > 1 ? ` ×${e.wordsRemaining}` : '';
+    const totalWidth = e.word.length * charW + (armorTag ? armorTag.length * charW * 0.9 : 0);
     const padX = 9;
     const boxW = totalWidth + padX * 2;
     const boxH = fontSize + 10;
@@ -4844,20 +4954,16 @@
           ? 'rgba(255, 77, 109, 0.82)'
           : e.type === 'boss'
             ? 'rgba(255, 59, 107, 0.9)'
-            : 'rgba(56, 242, 255, 0.42)';
-    ctx.lineWidth = isLocked || e.type === 'boss' ? 2 : isPartial ? 1.5 : 1.1;
-    if (isLocked) {
-      ctx.shadowColor = '#ff9f1c';
-      ctx.shadowBlur = 12;
-    }
+            : armorTag
+              ? 'rgba(255, 159, 28, 0.78)'
+              : 'rgba(56, 242, 255, 0.42)';
+    ctx.lineWidth = isLocked || e.type === 'boss' ? 2 : isPartial || armorTag ? 1.5 : 1.1;
 
     ctx.beginPath();
     ctx.roundRect(clampedX - boxW / 2, tagY - boxH / 2, boxW, boxH, 6);
     ctx.fill();
     ctx.stroke();
 
-    // Renderiza cada letra na posição original:
-    // letra já atingida (hitMask[k]) fica escura sem sumir (ex.: 'i' em 'vida'!)
     const nextIdx = getNextUnhitIndex(e);
     let cursorX = clampedX - totalWidth / 2;
     ctx.textBaseline = 'middle';
@@ -4873,7 +4979,12 @@
         ctx.fillStyle = '#edf6ff';
       }
       ctx.fillText(ch, cursorX, tagY + 1);
-      cursorX += ctx.measureText(ch).width;
+      cursorX += charW;
+    }
+
+    if (armorTag) {
+      ctx.fillStyle = '#ff9f1c';
+      ctx.fillText(armorTag, cursorX, tagY + 1);
     }
 
     ctx.restore();
@@ -5367,11 +5478,37 @@
 
   window.addEventListener('resize', resize);
 
-  // Loop principal
+  // Loop principal com Resolução Dinâmica Adaptativa (mantém 30-60 FPS estáveis em PCs sem GPU dedicada)
   let lastTime = performance.now();
   function loop(now) {
-    const dt = Math.min(0.05, (now - lastTime) / 1000);
+    const rawDt = Math.max(0.001, (now - lastTime) / 1000);
+    const dt = Math.min(0.05, rawDt);
     lastTime = now;
+
+    // Monitora FPS suavizado e ajusta escala interna se a iGPU estiver sobrecarregada
+    const instFps = 1 / rawDt;
+    fpsAvg = fpsAvg * 0.92 + Math.min(120, instFps) * 0.08;
+    if (state === 'playing') {
+      if (fpsAvg < 42 && dynamicScale > 0.72) {
+        fpsLowTime += dt;
+        fpsHighTime = 0;
+        if (fpsLowTime > 1.8) {
+          dynamicScale = Math.max(0.72, +(dynamicScale - 0.12).toFixed(2));
+          fpsLowTime = 0;
+          resize();
+        }
+      } else if (fpsAvg > 56 && dynamicScale < 1.0) {
+        fpsHighTime += dt;
+        fpsLowTime = 0;
+        if (fpsHighTime > 4.0) {
+          dynamicScale = Math.min(1.0, +(dynamicScale + 0.08).toFixed(2));
+          fpsHighTime = 0;
+          resize();
+        }
+      } else {
+        fpsLowTime = Math.max(0, fpsLowTime - dt * 0.5);
+      }
+    }
 
     update(dt);
     draw();
