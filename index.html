@@ -114,6 +114,9 @@
           <button type="button" class="hud-btn" id="btn-stance" title="Alternar postura tática: Equilibrado / Sobrecarga / Cirúrgico (F2)">
             ⚖️ Equilibrado
           </button>
+          <button type="button" class="hud-btn" id="btn-music-dialog-hud" title="Configurar trilha sonora (MP3 local ou YouTube)">
+            🎵 Trilha
+          </button>
           <button type="button" class="hud-btn" id="btn-music" title="Ligar/Desligar música synthwave">
             Música: ON
           </button>
@@ -159,7 +162,7 @@
     <!-- Tela inicial -->
     <section class="start-screen" id="start-screen" aria-label="Menu inicial">
       <div class="start-card">
-        <p class="eyebrow">DEFESA ESPACIAL DE DIGITAÇÃO • v3.0 ULTIMATE EDITION</p>
+        <p class="eyebrow">DEFESA ESPACIAL DE DIGITAÇÃO • v3.1 ULTIMATE VISUAL EDITION</p>
         <h1 class="game-title">ZTYPE <span class="title-br">BR</span></h1>
         <p class="subtitle">
           Digite palavras em português para destruir frotas espaciais, mísseis teleguiados e chefes de setor.
@@ -211,6 +214,9 @@
           <button type="button" class="btn-secondary" id="btn-custom-words">
             Palavras Custom
           </button>
+          <button type="button" class="btn-secondary" id="btn-music-dialog">
+            🎵 Trilha Sonora
+          </button>
           <button type="button" class="btn-secondary" id="btn-help">
             Como Jogar
           </button>
@@ -257,6 +263,38 @@
     <div id="medals-grid" class="medals-grid"></div>
     <form method="dialog" class="dialog-actions">
       <button type="submit" value="close" class="btn-primary" autofocus>Fechar</button>
+    </form>
+  </dialog>
+
+  <!-- Diálogo: Trilha Sonora Personalizada (MP3 Local + YouTube OST) -->
+  <dialog id="music-dialog" class="game-dialog" aria-labelledby="music-title" closedby="any">
+    <h1 id="music-title">Trilha Sonora Personalizada</h1>
+    <p class="dialog-copy">Escolha um arquivo de áudio do seu computador (<strong>.mp3, .wav, .ogg</strong>) para tocar em loop dentro do jogo, ou abra a OST oficial do R-Type III no YouTube (silenciando automaticamente a música interna e mantendo os efeitos sonoros).</p>
+
+    <div class="music-panel">
+      <label class="file-upload-label" for="music-file-input">
+        📂 Carregar arquivo MP3 / WAV / OGG do PC
+      </label>
+      <input type="file" id="music-file-input" accept="audio/*" hidden>
+      <p class="dialog-copy" id="music-file-status">Trilha ativa: Synthwave 16-bit interna</p>
+
+      <div class="volume-row">
+        <label for="music-volume">Volume da Trilha:</label>
+        <input type="range" id="music-volume" min="0" max="100" value="65">
+      </div>
+
+      <div class="music-quick-actions">
+        <button type="button" class="btn-secondary" id="btn-open-yt-ost">
+          ▶ Abrir R-Type III OST no YouTube
+        </button>
+        <button type="button" class="btn-ghost" id="btn-reset-synth">
+          Usar Synthwave Interno
+        </button>
+      </div>
+    </div>
+
+    <form method="dialog" class="dialog-actions">
+      <button type="submit" value="close" class="btn-primary" autofocus>Concluir</button>
     </form>
   </dialog>
 

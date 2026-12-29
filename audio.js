@@ -6,6 +6,9 @@ window.ZTypeAudio = (() => {
   let bgmTimer = null;
   let bgmStep = 0;
   let currentMood = 'none'; // 'none' | 'stage' | 'boss' | 'echo'
+  let customAudio = null;
+  let customAudioUrl = null;
+  let customVolume = 0.65;
 
   function ensureContext() {
     if (muted) return null;
@@ -30,67 +33,171 @@ window.ZTypeAudio = (() => {
 
   function toggleMute() {
     muted = !muted;
-    if (muted) stopBGM();
-    else if (currentMood !== 'none') startBGM(currentMood);
+    if (muted) {
+      stopBGM();
+      if (customAudio) customAudio.pause();
+    } else if (currentMood !== 'none') {
+      startBGM(currentMood);
+    }
     return muted;
   }
 
   function toggleMusic() {
     musicMuted = !musicMuted;
-    if (musicMuted) stopBGM();
-    else if (!muted && currentMood !== 'none') startBGM(currentMood);
+    if (musicMuted) {
+      stopBGM();
+      if (customAudio) customAudio.pause();
+    } else if (!muted && currentMood !== 'none') {
+      startBGM(currentMood);
+    }
     return musicMuted;
+  }
+
+  function setMusicMuted(val) {
+    musicMuted = Boolean(val);
+    if (musicMuted) {
+      stopBGM();
+      if (customAudio) customAudio.pause();
+    } else if (!muted && currentMood !== 'none') {
+      startBGM(currentMood);
+    }
+  }
+
+  function loadCustomAudioFile(file) {
+    if (!file) return false;
+    if (customAudio) {
+      customAudio.pause();
+      customAudio = null;
+    }
+    if (customAudioUrl) {
+      URL.revokeObjectURL(customAudioUrl);
+    }
+    customAudioUrl = URL.createObjectURL(file);
+    customAudio = new Audio(customAudioUrl);
+    customAudio.loop = true;
+    customAudio.volume = customVolume;
+    musicMuted = false;
+    stopBGM();
+    if (!muted) {
+      customAudio.play().catch(() => {});
+    }
+    return true;
+  }
+
+  function clearCustomAudio() {
+    if (customAudio) {
+      customAudio.pause();
+      customAudio = null;
+    }
+    if (customAudioUrl) {
+      URL.revokeObjectURL(customAudioUrl);
+      customAudioUrl = null;
+    }
+    if (!muted && !musicMuted && currentMood !== 'none') {
+      startBGM(currentMood);
+    }
+  }
+
+  function setCustomVolume(vol) {
+    customVolume = Math.max(0, Math.min(1, vol));
+    if (customAudio) customAudio.volume = customVolume;
   }
 
   function isMusicMuted() {
     return musicMuted;
   }
 
-  // Trilha sonora Synthwave espacial procedural (muda por fase, chefe e Eco Global)
-  const SYNTH_STAGE_BASS = [65.41, 65.41, 73.42, 82.41, 65.41, 65.41, 98.0, 82.41, 55.0, 55.0, 65.41, 73.42, 58.27, 65.41, 73.42, 82.41];
+  // Trilha sonora Synthwave 16-bit com bateria sintetizada (muda por fase, chefe e Eco Global)
+  const SYNTH_STAGE_BASS = [65.41, 130.81, 73.42, 146.83, 65.41, 130.81, 98.0, 82.41, 55.0, 110.0, 65.41, 73.42, 58.27, 116.54, 73.42, 82.41];
   const SYNTH_STAGE_ARP = [261.63, 329.63, 392.0, 523.25, 392.0, 329.63, 293.66, 392.0, 220.0, 261.63, 329.63, 440.0, 293.66, 349.23, 440.0, 523.25];
-  const SYNTH_BOSS_BASS = [55.0, 55.0, 61.74, 55.0, 65.41, 55.0, 73.42, 61.74];
+  const SYNTH_BOSS_BASS = [55.0, 110.0, 61.74, 55.0, 65.41, 130.81, 73.42, 61.74];
   const SYNTH_BOSS_ARP = [220.0, 261.63, 311.13, 329.63, 311.13, 261.63, 220.0, 196.0];
 
   function startBGM(mood = 'stage') {
-    if (currentMood === mood && bgmTimer) return;
     currentMood = mood;
-    stopBGM();
-    if (muted || musicMuted || mood === 'none') return;
+    if (muted || musicMuted || mood === 'none') {
+      stopBGM();
+      if (customAudio) customAudio.pause();
+      return;
+    }
 
-    const tempoMs = mood === 'echo' ? 115 : mood === 'boss' ? 132 : 168;
+    // Se o jogador carregou uma trilha local (.mp3/.ogg/.wav), toca ela em loop!
+    if (customAudio) {
+      stopBGM();
+      if (customAudio.paused) customAudio.play().catch(() => {});
+      return;
+    }
+
+    if (bgmTimer) {
+      clearInterval(bgmTimer);
+      bgmTimer = null;
+    }
+
+    const tempoMs = mood === 'echo' ? 115 : mood === 'boss' ? 130 : 158;
     bgmTimer = setInterval(() => {
-      if (muted || musicMuted) return;
+      if (muted || musicMuted || customAudio) return;
       const ac = ensureContext();
       if (!ac || ac.state !== 'running') return;
       const now = ac.currentTime;
+      const step = bgmStep;
 
       const bassArr = mood === 'boss' ? SYNTH_BOSS_BASS : SYNTH_STAGE_BASS;
       const arpArr = mood === 'boss' ? SYNTH_BOSS_ARP : SYNTH_STAGE_ARP;
-      const bFreq = bassArr[bgmStep % bassArr.length];
-      const aFreq = arpArr[bgmStep % arpArr.length] * (mood === 'echo' ? 1.5 : 1);
+      const bFreq = bassArr[step % bassArr.length];
+      const aFreq = arpArr[step % arpArr.length] * (mood === 'echo' ? 1.5 : 1);
 
+      // Baixo em oitavas
       const bass = ac.createOscillator();
       const bGain = ac.createGain();
       bass.type = 'sawtooth';
       bass.frequency.setValueAtTime(bFreq, now);
-      bGain.gain.setValueAtTime(0.026, now);
-      bGain.gain.exponentialRampToValueAtTime(0.001, now + 0.14);
+      bGain.gain.setValueAtTime(0.028, now);
+      bGain.gain.exponentialRampToValueAtTime(0.001, now + 0.13);
       bass.connect(bGain);
       bGain.connect(ac.destination);
       bass.start(now);
-      bass.stop(now + 0.15);
+      bass.stop(now + 0.14);
 
+      // Lead synth arpejado
       const arp = ac.createOscillator();
       const aGain = ac.createGain();
       arp.type = mood === 'echo' ? 'square' : 'triangle';
       arp.frequency.setValueAtTime(aFreq, now);
-      aGain.gain.setValueAtTime(0.02, now);
-      aGain.gain.exponentialRampToValueAtTime(0.001, now + 0.13);
+      aGain.gain.setValueAtTime(0.022, now);
+      aGain.gain.exponentialRampToValueAtTime(0.001, now + 0.12);
       arp.connect(aGain);
       aGain.connect(ac.destination);
       arp.start(now);
-      arp.stop(now + 0.14);
+      arp.stop(now + 0.13);
+
+      // Bumbo (Kick) nos tempos fortes 0, 4, 8, 12
+      if (step % 4 === 0) {
+        const kick = ac.createOscillator();
+        const kGain = ac.createGain();
+        kick.type = 'sine';
+        kick.frequency.setValueAtTime(135, now);
+        kick.frequency.exponentialRampToValueAtTime(36, now + 0.09);
+        kGain.gain.setValueAtTime(0.075, now);
+        kGain.gain.exponentialRampToValueAtTime(0.001, now + 0.1);
+        kick.connect(kGain);
+        kGain.connect(ac.destination);
+        kick.start(now);
+        kick.stop(now + 0.11);
+      }
+
+      // Hi-hat metálico nos contratempo ímpares
+      if (step % 2 === 1) {
+        const hat = ac.createOscillator();
+        const hGain = ac.createGain();
+        hat.type = 'square';
+        hat.frequency.setValueAtTime(mood === 'boss' ? 4200 : 3400, now);
+        hGain.gain.setValueAtTime(0.008, now);
+        hGain.gain.exponentialRampToValueAtTime(0.0005, now + 0.035);
+        hat.connect(hGain);
+        hGain.connect(ac.destination);
+        hat.start(now);
+        hat.stop(now + 0.04);
+      }
 
       bgmStep++;
     }, tempoMs);
@@ -492,6 +599,10 @@ window.ZTypeAudio = (() => {
     isMuted,
     toggleMute,
     toggleMusic,
+    setMusicMuted,
+    loadCustomAudioFile,
+    clearCustomAudio,
+    setCustomVolume,
     isMusicMuted,
     startBGM,
     stopBGM

@@ -12,6 +12,8 @@
   const btnStartBot = document.getElementById('btn-start-bot');
   const btnRanking = document.getElementById('btn-ranking');
   const btnCustomWords = document.getElementById('btn-custom-words');
+  const btnMusicDialog = document.getElementById('btn-music-dialog');
+  const btnMusicDialogHud = document.getElementById('btn-music-dialog-hud');
   const btnHelp = document.getElementById('btn-help');
   const diffButtons = document.querySelectorAll('.diff-btn');
   const gameModeButtons = document.querySelectorAll('.gamemode-btn');
@@ -70,6 +72,12 @@
   const customWordsDialog = document.getElementById('custom-words-dialog');
   const customWordsInput = document.getElementById('custom-words-input');
   const customWordsStatus = document.getElementById('custom-words-status');
+  const musicDialog = document.getElementById('music-dialog');
+  const musicFileInput = document.getElementById('music-file-input');
+  const musicFileStatus = document.getElementById('music-file-status');
+  const musicVolumeInput = document.getElementById('music-volume');
+  const btnOpenYtOst = document.getElementById('btn-open-yt-ost');
+  const btnResetSynth = document.getElementById('btn-reset-synth');
   const pauseDialog = document.getElementById('pause-dialog');
   const gameoverDialog = document.getElementById('gameover-dialog');
   const gameoverRecordBadge = document.getElementById('gameover-record-badge');
@@ -2721,6 +2729,26 @@
       ctx.translate(sx, sy);
     }
 
+    // Grade espacial sutil em perspectiva (efeito radar cósmico 3D)
+    ctx.save();
+    ctx.strokeStyle = `${sector.accent}14`;
+    ctx.lineWidth = 1;
+    const gridSpacing = 72;
+    const gridOffset = (activePlayTime * (prefersReducedMotion ? 10 : 38)) % gridSpacing;
+    for (let y = gridOffset; y < height; y += gridSpacing) {
+      ctx.beginPath();
+      ctx.moveTo(0, y);
+      ctx.lineTo(width, y);
+      ctx.stroke();
+    }
+    for (let x = 0; x <= width; x += gridSpacing * 1.4) {
+      ctx.beginPath();
+      ctx.moveTo(x, 0);
+      ctx.lineTo(x, height);
+      ctx.stroke();
+    }
+    ctx.restore();
+
     // Nebulosas volumétricas em paralaxe por setor
     for (const n of nebulae) {
       ctx.save();
@@ -3364,7 +3392,52 @@
     ctx.shadowColor = stroke;
     ctx.shadowBlur = isLocked ? 14 : e.type === 'boss' ? 16 : 7;
 
-    if (e.type === 'missile') {
+    if (e.type === 'treasure') {
+      // Nave-Tesouro Dourada: cristal hexagonal reluzente com aura dourada
+      const tg = ctx.createRadialGradient(-4, -4, 2, 0, 0, e.radius);
+      tg.addColorStop(0, '#ffffff');
+      tg.addColorStop(0.4, '#fde047');
+      tg.addColorStop(1, '#b45309');
+      ctx.fillStyle = tg;
+      ctx.strokeStyle = '#fef08a';
+      ctx.lineWidth = 2.2;
+      ctx.beginPath();
+      for (let k = 0; k < 6; k++) {
+        const a = (k * Math.PI) / 3;
+        const px = Math.cos(a) * e.radius;
+        const py = Math.sin(a) * e.radius;
+        if (k === 0) ctx.moveTo(px, py);
+        else ctx.lineTo(px, py);
+      }
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+    } else if (e.type === 'meteor') {
+      // Meteoro flamejante com aura de reentrada
+      const mg = ctx.createRadialGradient(0, 0, 4, 0, 0, e.radius * 1.45);
+      mg.addColorStop(0, '#fde047');
+      mg.addColorStop(0.5, 'rgba(249, 115, 22, 0.55)');
+      mg.addColorStop(1, 'rgba(0, 0, 0, 0)');
+      ctx.fillStyle = mg;
+      ctx.beginPath();
+      ctx.arc(0, 0, e.radius * 1.45, 0, Math.PI * 2);
+      ctx.fill();
+
+      ctx.fillStyle = '#573626';
+      ctx.strokeStyle = '#fb923c';
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.moveTo(0, -15);
+      ctx.lineTo(13, -7);
+      ctx.lineTo(15, 6);
+      ctx.lineTo(5, 15);
+      ctx.lineTo(-10, 13);
+      ctx.lineTo(-15, 1);
+      ctx.lineTo(-9, -12);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+    } else if (e.type === 'missile') {
       // Míssil teleguiado alongado com ogiva vermelha e propulsor
       ctx.fillStyle = e.hitFlash > 0 ? '#ffffff' : '#26101b';
       ctx.beginPath();
@@ -3524,22 +3597,26 @@
 
     const isPartial = !isLocked && hasAnyHitLetter(e);
     ctx.fillStyle = isLocked
-      ? 'rgba(22, 14, 5, 0.95)'
+      ? 'rgba(22, 14, 5, 0.96)'
       : isPartial
-        ? 'rgba(8, 22, 26, 0.92)'
+        ? 'rgba(8, 22, 26, 0.94)'
         : isMissile
-          ? 'rgba(34, 8, 16, 0.92)'
-          : 'rgba(6, 11, 26, 0.88)';
+          ? 'rgba(34, 8, 16, 0.94)'
+          : 'rgba(6, 11, 26, 0.90)';
     ctx.strokeStyle = isLocked
       ? '#ff9f1c'
       : isPartial
-        ? 'rgba(52, 211, 153, 0.82)'
+        ? 'rgba(52, 211, 153, 0.85)'
         : isMissile
-          ? 'rgba(255, 77, 109, 0.78)'
+          ? 'rgba(255, 77, 109, 0.82)'
           : e.type === 'boss'
-            ? 'rgba(255, 59, 107, 0.85)'
-            : 'rgba(56, 242, 255, 0.38)';
-    ctx.lineWidth = isLocked || e.type === 'boss' ? 1.8 : isPartial ? 1.5 : 1.1;
+            ? 'rgba(255, 59, 107, 0.9)'
+            : 'rgba(56, 242, 255, 0.42)';
+    ctx.lineWidth = isLocked || e.type === 'boss' ? 2 : isPartial ? 1.5 : 1.1;
+    if (isLocked) {
+      ctx.shadowColor = '#ff9f1c';
+      ctx.shadowBlur = 12;
+    }
 
     ctx.beginPath();
     ctx.roundRect(clampedX - boxW / 2, tagY - boxH / 2, boxW, boxH, 6);
@@ -3635,6 +3712,47 @@
         ? `Ativo: ${count} palavras customizadas.`
         : 'Usando banco padrão (1.014 palavras em português).';
     customWordsDialog.showModal();
+  });
+
+  function openMusicDialog() {
+    musicDialog.showModal();
+  }
+
+  btnMusicDialog.addEventListener('click', openMusicDialog);
+  btnMusicDialogHud.addEventListener('click', () => {
+    openMusicDialog();
+    btnMusicDialogHud.blur();
+  });
+
+  musicFileInput.addEventListener('change', (e) => {
+    const file = e.target.files && e.target.files[0];
+    if (file) {
+      AudioFX.loadCustomAudioFile(file);
+      musicFileStatus.textContent = `Tocando trilha local: ${file.name}`;
+      btnMusic.textContent = 'Música: ON';
+    }
+  });
+
+  musicVolumeInput.addEventListener('input', (e) => {
+    AudioFX.setCustomVolume(Number(e.target.value) / 100);
+  });
+
+  btnOpenYtOst.addEventListener('click', () => {
+    AudioFX.setMusicMuted(true);
+    btnMusic.textContent = 'Música: OFF';
+    musicFileStatus.textContent = 'Música interna silenciada — tocando OST no YouTube (SFX ativos).';
+    window.open('https://www.youtube.com/watch?v=6aGqMWDu1ak', '_blank', 'noopener,noreferrer');
+  });
+
+  btnResetSynth.addEventListener('click', () => {
+    AudioFX.clearCustomAudio();
+    AudioFX.setMusicMuted(false);
+    btnMusic.textContent = 'Música: ON';
+    musicFileStatus.textContent = 'Trilha ativa: Synthwave 16-bit interna (com bateria).';
+  });
+
+  musicDialog.addEventListener('close', () => {
+    musicDialog.returnValue = '';
   });
 
   customWordsDialog.addEventListener('close', () => {
