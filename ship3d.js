@@ -89,20 +89,21 @@ window.ZTypeShip3D = (() => {
     return `rgb(${rr},${gg},${bb})`;
   }
 
-  // Constrói malha 3D paramétrica conforme a forma de evolução (1 a 5)
+  // Constrói malha 3D paramétrica com 8 TRANSFORMAÇÕES ÉPICAS conforme o poder da nave (1 a 8)
   // Sistema de coordenadas local da nave:
   // X: direita (+) / esquerda (-)
   // Y: traseira (+) / nariz (-)
   // Z: cima / dorso (+) / barriga (-)
   function buildShipMesh(shipForm, isWingman) {
+    const form = Math.max(1, Math.min(8, shipForm));
     const scale = isWingman ? 0.92 : 1.0;
-    const noseY = (-26 - shipForm * 2.4) * scale;
-    const tailY = (15 + shipForm * 1.4) * scale;
-    const wingSpan = (17 + shipForm * 3.8) * scale;
-    const spineZ = (7.2 + shipForm * 0.7) * scale;
-    const bellyZ = (-4.5 - shipForm * 0.4) * scale;
+    const noseY = (-25 - Math.min(form, 6) * 2.4 - (form >= 7 ? 3 : 0)) * scale;
+    const tailY = (15 + Math.min(form, 6) * 1.4) * scale;
+    const wingSpan = (17 + Math.min(form, 5) * 3.8 + (form >= 6 ? (form - 5) * 2.8 : 0)) * scale;
+    const spineZ = (7.2 + Math.min(form, 6) * 0.75) * scale;
+    const bellyZ = (-4.5 - Math.min(form, 6) * 0.4) * scale;
     const midY = -3 * scale;
-    const bodyW = (6.8 + shipForm * 0.7) * scale;
+    const bodyW = (6.8 + Math.min(form, 6) * 0.65) * scale;
 
     const verts = [
       // 0: Nariz
@@ -201,8 +202,7 @@ window.ZTypeShip3D = (() => {
     }
 
     // Forma 4+: Pods de armas 3D nas pontas das asas
-    if (shipForm >= 4) {
-      const pBase = verts.length;
+    if (form >= 4) {
       for (const side of [1, -1]) {
         const px = side * (wingSpan * 0.88);
         const start = verts.length;
@@ -217,10 +217,69 @@ window.ZTypeShip3D = (() => {
           { idx: [start, start + 3, start + 2], mat: 'wing', doubleSided: true }
         );
       }
-      void pBase;
     }
 
-    return { verts, faces, scale, tailY, noseY, wingSpan };
+    // Forma 5+: Asas duplas escalonadas em X (elevação superior + inferior)
+    if (form >= 5) {
+      for (const side of [1, -1]) {
+        const start = verts.length;
+        verts.push(
+          [side * bodyW * 0.85, midY - 2, spineZ * 0.65],
+          [side * wingSpan * 1.12, tailY * 0.35, spineZ * 1.15],
+          [side * wingSpan * 0.92, tailY * 0.92, spineZ * 0.55]
+        );
+        faces.push(
+          { idx: [start, start + 1, start + 2], mat: 'wing', doubleSided: true }
+        );
+      }
+    }
+
+    // Forma 6+: Lâminas de energia dianteiras (espigões de plasma avançados)
+    if (form >= 6) {
+      for (const side of [1, -1]) {
+        const start = verts.length;
+        verts.push(
+          [side * bodyW * 1.35, noseY * 1.18, 1.2],
+          [side * bodyW * 1.85, midY + 4, 2.5],
+          [side * bodyW * 0.95, midY + 4, -0.5]
+        );
+        faces.push(
+          { idx: [start, start + 1, start + 2], mat: 'accent', doubleSided: true }
+        );
+      }
+    }
+
+    // Forma 7+: Asas em leque traseiras (Arcanjo Hipernova)
+    if (form >= 7) {
+      for (const side of [1, -1]) {
+        const start = verts.length;
+        verts.push(
+          [side * bodyW * 0.5, tailY * 0.6, spineZ * 0.9],
+          [side * wingSpan * 1.24, tailY * 0.05, spineZ * 1.45],
+          [side * wingSpan * 1.05, tailY * 1.12, spineZ * 0.2]
+        );
+        faces.push(
+          { idx: [start, start + 1, start + 2], mat: 'accent', doubleSided: true }
+        );
+      }
+    }
+
+    // Forma 8: Coroa Quântica dorsal (Titã Quântico Supremo)
+    if (form >= 8) {
+      const start = verts.length;
+      verts.push(
+        [0, noseY * 0.85, spineZ * 1.75],
+        [bodyW * 1.1, midY + 3, spineZ * 1.5],
+        [-bodyW * 1.1, midY + 3, spineZ * 1.5],
+        [0, tailY * 0.7, spineZ * 2.1]
+      );
+      faces.push(
+        { idx: [start, start + 1, start + 3], mat: 'canopy', doubleSided: true },
+        { idx: [start, start + 3, start + 2], mat: 'canopy', doubleSided: true }
+      );
+    }
+
+    return { verts, faces, scale, tailY, noseY, wingSpan, form };
   }
 
   function rotatePoint(p, rx, ry, rz) {
@@ -316,9 +375,13 @@ window.ZTypeShip3D = (() => {
     // Direção de luz 3D (topo-esquerda-frente)
     const light = [-0.42, -0.52, 0.74];
 
-    // Desenha propulsores 3D atrás do casco
-    const thrusterOffsets = shipForm >= 3 ? [-10 * mesh.scale, 0, 10 * mesh.scale] : shipForm === 2 ? [-6.5 * mesh.scale, 6.5 * mesh.scale] : [0];
-    const flameLen = (15 + shipForm * 3.5 + Math.random() * 6) * mesh.scale;
+    // Desenha propulsores 3D atrás do casco (1 -> 2 -> 3 -> 4 -> 5 motores conforme transformação!)
+    const thrusterOffsets =
+      mesh.form >= 8 ? [-18 * mesh.scale, -9 * mesh.scale, 0, 9 * mesh.scale, 18 * mesh.scale] :
+      mesh.form >= 5 ? [-15 * mesh.scale, -6 * mesh.scale, 6 * mesh.scale, 15 * mesh.scale] :
+      mesh.form >= 3 ? [-10 * mesh.scale, 0, 10 * mesh.scale] :
+      mesh.form === 2 ? [-6.5 * mesh.scale, 6.5 * mesh.scale] : [0];
+    const flameLen = (15 + Math.min(mesh.form, 8) * 3.0 + Math.random() * 6) * mesh.scale;
     ctx.save();
     for (const tx of thrusterOffsets) {
       const pBase = rotatePoint([tx, mesh.tailY - 1, 0], pitch, roll, heading);
@@ -424,6 +487,21 @@ window.ZTypeShip3D = (() => {
     ctx.lineTo(projected[1].x, projected[1].y);
     ctx.lineTo(projected[2].x, projected[2].y);
     ctx.stroke();
+
+    // Halo energético giratório nas Formas 7 e 8 (Arcanjo / Titã Quântico)
+    if (mesh.form >= 7) {
+      ctx.save();
+      ctx.translate(x, y);
+      ctx.rotate(time * (mesh.form === 8 ? 2.4 : 1.5));
+      ctx.strokeStyle = accentHex;
+      ctx.globalAlpha = 0.55;
+      ctx.lineWidth = mesh.form === 8 ? 2.2 : 1.5;
+      ctx.setLineDash([10, 8]);
+      ctx.beginPath();
+      ctx.ellipse(0, 0, mesh.wingSpan * 0.95, mesh.wingSpan * 0.42, 0, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.restore();
+    }
 
     // Emblema sutil da Nave Aliada (anel holográfico "II")
     if (isWingman) {

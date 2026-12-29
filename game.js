@@ -11,7 +11,9 @@
     getStats
   } = window.ZTypeWords;
   const AudioFX = window.ZTypeAudio;
+  const SpaceBG = window.ZTypeSpaceBG;
   const Ship3D = window.ZTypeShip3D;
+  const Enemies3D = window.ZTypeEnemies3D;
 
   // Elementos do DOM
   const canvas = document.getElementById('game-canvas');
@@ -86,6 +88,10 @@
   const waveBanner = document.getElementById('wave-banner');
   const waveBannerSub = document.getElementById('wave-banner-sub');
   const waveBannerText = document.getElementById('wave-banner-text');
+  const focusDock = document.getElementById('focus-dock');
+  const focusWordEl = document.getElementById('focus-word');
+  const focusHintEl = document.getElementById('focus-hint');
+  let menuPreviewTime = 0;
 
   const helpDialog = document.getElementById('help-dialog');
   const rankingDialog = document.getElementById('ranking-dialog');
@@ -116,6 +122,8 @@
   const toggle3DCheck = document.getElementById('toggle-3d-check');
   const btnApplyCustomColors = document.getElementById('btn-apply-custom-colors');
   const pauseDialog = document.getElementById('pause-dialog');
+  const upgradeDialog = document.getElementById('upgrade-dialog');
+  const upgradeCardsGrid = document.getElementById('upgrade-cards-grid');
   const gameoverDialog = document.getElementById('gameover-dialog');
   const gameoverRecordBadge = document.getElementById('gameover-record-badge');
   const btnContinueWave = document.getElementById('btn-continue-wave');
@@ -439,9 +447,306 @@
     targetAngle: -Math.PI / 2,
     recoil: 0,
     fireTimer: 0,
+    pulseCooldown: 0,
     targetEnemy: null,
     unlockedNotified: false
   };
+
+  const MAX_ATOMS = 50;
+  let radioactiveWaveTimer = 3.2;
+  let lastShipForm = 1;
+
+  const SHIP_FORM_NAMES = [
+    'CAÇA DELTA',
+    'INTERCEPTOR DUPLO',
+    'CRUZADOR CANARD',
+    'DESTRÓIER QUÂNTICO',
+    'CRUZADOR SOLAR X',
+    'DREADNOUGHT PLASMA',
+    'ARCANJO HIPERNOVA',
+    'TITÃ QUÂNTICO SUPREMO'
+  ];
+
+  function getShipForm(level) {
+    if (level >= 25) return 8;
+    if (level >= 20) return 7;
+    if (level >= 15) return 6;
+    if (level >= 11) return 5;
+    if (level >= 8) return 4;
+    if (level >= 5) return 3;
+    if (level >= 3) return 2;
+    return 1;
+  }
+
+  function getAtomOrbitRadius() {
+    // Raio de alcance ampliado que cresce com o número de átomos (de 65px até 122px com 50 átomos!)
+    return 64 + Math.min(58, player.atoms * 1.15);
+  }
+
+  function getRadioactiveColor(atoms) {
+    if (atoms >= 40) return '#bef264'; // Nuclear Crítico
+    if (atoms >= 25) return '#a3e635'; // Verde-Limão Radioativo Forte
+    if (atoms >= 12) return '#4ade80'; // Verde Radioativo
+    return '#38f2ff';                  // Ciano Atômico
+  }
+
+  // Dispara ondas radioativas de longo alcance que atingem inimigos de longe!
+  function emitRadioactiveWave(originX, originY, isHitCounter = false) {
+    if (player.atoms <= 0) return;
+    const atoms = player.atoms;
+    const radColor = getRadioactiveColor(atoms);
+    const waveCount = atoms >= 35 ? 3 : atoms >= 15 ? 2 : 1;
+    const maxRange = (isHitCounter ? 240 : 185) + atoms * (isHitCounter ? 9.2 : 6.8);
+    const letterDamage = atoms >= 36 ? 3 : atoms >= 18 ? 2 : 1;
+
+    for (let w = 0; w < waveCount; w++) {
+      shockwaves.push({
+        x: originX,
+        y: originY,
+        radius: 26 + w * 22,
+        maxRadius: maxRange + w * 38,
+        alpha: isHitCounter ? 0.92 : 0.72,
+        color: radColor,
+        isEmp: atoms >= 25
+      });
+    }
+
+    if (isHitCounter && atoms >= 10) {
+      spawnFloatingText(
+        originX,
+        originY - 76,
+        `☢️ ONDA RADIOATIVA (${Math.round(maxRange)}m)!`,
+        radColor
+      );
+      AudioFX.playShieldHit();
+    }
+
+    // Atinge inimigos de longe dentro do alcance radioativo!
+    for (const e of [...enemies]) {
+      if (!e || e._destroyed || !isEnemyVisible(e, false)) continue;
+      const dist = Math.hypot(e.x - originX, e.y - originY);
+      if (dist <= maxRange) {
+        e.hitFlash = 0.22;
+        if (e.type === 'missile') {
+          spawnExplosion(e.x, e.y, radColor, 12);
+          completeEnemyWord(e);
+          continue;
+        }
+        if (e.type !== 'boss') {
+          const push = isHitCounter ? 26 : 14;
+          const ang = Math.atan2(e.y - originY, e.x - originX);
+          e.x += Math.cos(ang) * push * 0.6;
+          e.y = Math.max(18, e.y - push);
+        }
+        for (let k = 0; k < letterDamage; k++) {
+          const nIdx = getNextUnhitIndex(e);
+          if (nIdx >= 0) {
+            e.hitMask[nIdx] = true;
+            if (countUnhitLetters(e) <= 0) {
+              completeEnemyWord(e);
+              break;
+            }
+          }
+        }
+      }
+    }
+  }
+
+  // Micro hit-stop cinematográfico (segundos) ao destruir Chefes e Fragatas
+  let hitStopTimer = 0;
+
+  // Sistema de Cartas de Upgrade Roguelike entre Ondas (escolhe 1 de 3 após cada Chefe)
+  const UPGRADE_CARDS = [
+    {
+      id: 'wingman_turbo',
+      icon: '🚀',
+      title: 'Aliada Overclock',
+      desc: 'Nave Auxiliadora (Onda 10+) atira +30% mais rápido e recarrega o Pulso Auxiliar antes.',
+      rarity: 'epic',
+      rarityLabel: 'ÉPICA',
+      apply: () => { activePerks.wingmanTurbo++; }
+    },
+    {
+      id: 'tesla_chain',
+      icon: '⚡',
+      title: 'Cadeia Tesla +2',
+      desc: 'Arco Tesla salta para +2 inimigos extras próximos em cada disparo.',
+      rarity: 'rare',
+      rarityLabel: 'RARA',
+      apply: () => { activePerks.teslaBonus += 2; }
+    },
+    {
+      id: 'shield_regen',
+      icon: '🛡️',
+      title: 'Blindagem Regenerativa',
+      desc: 'Ganha +1 Proteção agora e +1 Proteção extra a cada novo setor.',
+      rarity: 'rare',
+      rarityLabel: 'RARA',
+      apply: () => { activePerks.shieldRegen++; grantOuterShield(1, 'CARTA TÁTICA'); }
+    },
+    {
+      id: 'nova_blast',
+      icon: '💥',
+      title: 'Explosão em Cadeia',
+      desc: 'Inimigos destruídos arrancam 1 letra de inimigos vizinhos próximos!',
+      rarity: 'epic',
+      rarityLabel: 'ÉPICA',
+      apply: () => { activePerks.novaBlast++; }
+    },
+    {
+      id: 'beam_fast',
+      icon: '🔋',
+      title: 'Reator Wave Beam',
+      desc: 'Wave Beam carrega +35% mais rápido a cada letra acertada.',
+      rarity: 'common',
+      rarityLabel: 'COMUM',
+      apply: () => { activePerks.beamMult += 0.35; }
+    },
+    {
+      id: 'score_mult',
+      icon: '💎',
+      title: 'Multiplicador Cósmico',
+      desc: '+25% permanente em todos os pontos ganhos nesta missão.',
+      rarity: 'rare',
+      rarityLabel: 'RARA',
+      apply: () => { activePerks.scoreMult += 0.25; }
+    },
+    {
+      id: 'atom_forge',
+      icon: '⚛️',
+      title: 'Forja Atômica',
+      desc: '+3 Átomos 360° imediatos e +1 Átomo automático ao iniciar cada onda.',
+      rarity: 'rare',
+      rarityLabel: 'RARA',
+      apply: () => { activePerks.atomsPerWave++; player.atoms = Math.min(MAX_ATOMS, player.atoms + 3); }
+    },
+    {
+      id: 'life_boost',
+      icon: '❤️',
+      title: 'Nanoreparo do Casco',
+      desc: '+80 Vida imediata e +40% de vida extra ao destruir inimigos.',
+      rarity: 'common',
+      rarityLabel: 'COMUM',
+      apply: () => { activePerks.lifeMult += 0.4; player.life += 80; }
+    },
+    {
+      id: 'swarm_extra',
+      icon: '🎯',
+      title: 'Enxame Duplo',
+      desc: 'Modo Enxame dispara +1 micromíssil teleguiado adicional por acerto.',
+      rarity: 'rare',
+      rarityLabel: 'RARA',
+      apply: () => { activePerks.swarmExtra++; }
+    },
+    {
+      id: 'sentinel_ai',
+      icon: '🛰️',
+      title: 'IA Sentinela Suprema',
+      desc: '+2 cargas de Drones Sentinelas e +60% XP de evolução da IA.',
+      rarity: 'common',
+      rarityLabel: 'COMUM',
+      apply: () => { activePerks.sentinelXpMult += 0.6; sentinel.charges = Math.min(5, sentinel.charges + 2); sentinel.maxCharges = Math.max(sentinel.maxCharges, 5); }
+    },
+    {
+      id: 'emp_overcharge',
+      icon: '🌩️',
+      title: 'Capacitor EMP',
+      desc: '+2 cargas EMP imediatas e limite máximo elevado para 5 cargas.',
+      rarity: 'common',
+      rarityLabel: 'COMUM',
+      apply: () => { activePerks.maxEmp = Math.max(activePerks.maxEmp, 5); empCharges = Math.min(activePerks.maxEmp, empCharges + 2); }
+    },
+    {
+      id: 'vortex_pull',
+      icon: '🌀',
+      title: 'Poço Gravitacional',
+      desc: 'Modo Vórtice ganha +45% de raio gravitacional e empurra inimigos mais forte.',
+      rarity: 'common',
+      rarityLabel: 'COMUM',
+      apply: () => { activePerks.vortexBonus += 0.45; }
+    }
+  ];
+
+  function createDefaultPerks() {
+    return {
+      wingmanTurbo: 0,
+      teslaBonus: 0,
+      shieldRegen: 0,
+      novaBlast: 0,
+      beamMult: 1.0,
+      scoreMult: 1.0,
+      atomsPerWave: 0,
+      lifeMult: 1.0,
+      swarmExtra: 0,
+      sentinelXpMult: 1.0,
+      maxEmp: 3,
+      vortexBonus: 0
+    };
+  }
+
+  let activePerks = createDefaultPerks();
+  let pendingUpgradeChoices = [];
+  let pendingNextWave = 0;
+  let botAutoPickTimer = null;
+
+  function openUpgradeSelection(nextWaveNum) {
+    if (!upgradeDialog || !upgradeCardsGrid) {
+      startWave(nextWaveNum);
+      return;
+    }
+    clearMovementKeys();
+    state = 'paused';
+    pendingNextWave = nextWaveNum;
+
+    const shuffled = UPGRADE_CARDS.slice().sort(() => Math.random() - 0.5);
+    pendingUpgradeChoices = shuffled.slice(0, 3);
+    upgradeCardsGrid.innerHTML = '';
+
+    pendingUpgradeChoices.forEach((card, idx) => {
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = `upgrade-card rarity-${card.rarity}`;
+      btn.innerHTML = `
+        <div class="upgrade-card-top">
+          <span class="upgrade-card-icon">${card.icon}</span>
+          <span class="upgrade-card-key">[ ${idx + 1} ]</span>
+        </div>
+        <div class="upgrade-card-title">${card.title}</div>
+        <div class="upgrade-card-desc">${card.desc}</div>
+        <div class="upgrade-card-rarity">${card.rarityLabel}</div>
+      `;
+      btn.addEventListener('click', () => chooseUpgradeCard(idx));
+      upgradeCardsGrid.appendChild(btn);
+    });
+
+    AudioFX.playWaveClear();
+    upgradeDialog.showModal();
+
+    if (botAutoPickTimer) clearTimeout(botAutoPickTimer);
+    if (botMode) {
+      botAutoPickTimer = setTimeout(() => {
+        if (upgradeDialog.open) chooseUpgradeCard(Math.floor(Math.random() * pendingUpgradeChoices.length));
+      }, 1100);
+    }
+  }
+
+  function chooseUpgradeCard(index) {
+    const card = pendingUpgradeChoices[index];
+    if (!card) return;
+    if (botAutoPickTimer) {
+      clearTimeout(botAutoPickTimer);
+      botAutoPickTimer = null;
+    }
+    card.apply();
+    if (upgradeDialog.open) upgradeDialog.close();
+    state = 'playing';
+    AudioFX.playUpgrade();
+    spawnFloatingText(player.x, player.y - 90, `${card.icon} ${card.title.toUpperCase()}!`, '#fde047');
+    const targetWave = pendingNextWave || wave + 1;
+    pendingNextWave = 0;
+    pendingUpgradeChoices = [];
+    startWave(targetWave);
+  }
 
   const STANCES = {
     balanced: { label: '⚖️ Equilibrado', scoreMult: 1.0, beamMult: 1.0, enemySpeedMult: 1.0, missDamage: 0, perfectBonus: 1.0 },
@@ -647,6 +952,7 @@
 
     player.x = Math.max(36, Math.min(width - 36, player.x || width / 2));
     player.y = Math.max(120, Math.min(height - 44, player.y || height - 66));
+    SpaceBG?.init(width, height);
     initStars();
   }
 
@@ -699,8 +1005,12 @@
       return queue;
     }
 
-    const totalBase = 6 + waveNum * 2;
-    const frigates = waveNum >= 2 ? Math.min(4, 1 + Math.floor((waveNum - 1) / 2)) : 0;
+    // Escala segura para 100.000.000+ ondas sem jamais estourar memória ou travar o FPS!
+    const totalBase = Math.min(
+      48,
+      6 + Math.floor(Math.min(waveNum, 20) * 1.4 + Math.log2(Math.max(1, waveNum)) * 2.2)
+    );
+    const frigates = waveNum >= 2 ? Math.min(6, 1 + Math.floor((Math.min(waveNum, 30) - 1) / 3)) : 0;
 
     // Formação de abertura em V a partir da onda 2
     if (waveNum >= 2) {
@@ -913,6 +1223,24 @@
       const sTier = getSentinelTier();
       player.weaponLevel = wTier.rank;
       sentinel.iqLevel = sTier.level;
+      const newForm = getShipForm(player.weaponLevel);
+      if (newForm > lastShipForm) {
+        lastShipForm = newForm;
+        shockwaves.push({
+          x: player.x,
+          y: player.y,
+          radius: 14,
+          maxRadius: 140,
+          alpha: 0.9,
+          color: '#fde047'
+        });
+        spawnFloatingText(
+          player.x,
+          player.y - 98,
+          `✨ TRANSFORMAÇÃO 3D • FORMA ${newForm}: ${SHIP_FORM_NAMES[newForm - 1]}!`,
+          '#fde047'
+        );
+      }
       AudioFX.playUpgrade();
       spawnFloatingText(
         player.x,
@@ -922,15 +1250,23 @@
       );
     }
 
-    // Bônus de vida ao avançar de setor
+    // Bônus de vida ao avançar de setor + carta de Blindagem Regenerativa
     if (waveNum > 1 && sector.num !== prevSector.num) {
       player.life += 40;
       spawnFloatingText(player.x, player.y - 54, '+40 VIDA (NOVO SETOR)!', '#34d399');
+      if (activePerks.shieldRegen > 0) {
+        grantOuterShield(activePerks.shieldRegen, 'BLINDAGEM REGEN');
+      }
     }
 
-    // A cada 3 ondas ganha +1 carga EMP (máx 3) e +1 carga Sentinela (máx 3)
+    // Carta Forja Atômica: +Átomos a cada nova onda
+    if (waveNum > 1 && activePerks.atomsPerWave > 0) {
+      player.atoms = Math.min(MAX_ATOMS, player.atoms + activePerks.atomsPerWave);
+    }
+
+    // A cada 3 ondas ganha +1 carga EMP e +1 carga Sentinela
     if (waveNum > 1 && (waveNum - 1) % 3 === 0) {
-      if (empCharges < 3) {
+      if (empCharges < activePerks.maxEmp) {
         empCharges++;
         spawnFloatingText(player.x, player.y - 36, '+1 EMP!', '#38f2ff');
       }
@@ -1018,7 +1354,8 @@
         wingman: {
           active: wingman.active && wave >= WINGMAN_UNLOCK_WAVE,
           unlockedNotified: wingman.unlockedNotified
-        }
+        },
+        activePerks: { ...activePerks }
       };
       localStorage.setItem(SAVE_GAME_KEY, JSON.stringify(payload));
       refreshSavedGameButton();
@@ -1125,6 +1462,8 @@
     player.atoms = Number(saved.player?.atoms ?? 3);
     player.weaponAcc = Number(saved.player?.weaponAcc || 0);
     player.weaponLevel = Math.max(1, Number(saved.player?.weaponLevel || wave));
+    lastShipForm = getShipForm(player.weaponLevel);
+    radioactiveWaveTimer = 3.0;
 
     forcePod.type = FORCE_STYLES[saved.forcePod?.type] ? saved.forcePod.type : selectedForce;
     forcePod.crystal = saved.forcePod?.crystal || 'none';
@@ -1150,7 +1489,11 @@
     wingman.targetAngle = -Math.PI / 2;
     wingman.recoil = 0;
     wingman.fireTimer = 0;
+    wingman.pulseCooldown = 0;
     wingman.targetEnemy = null;
+    activePerks = { ...createDefaultPerks(), ...(saved.activePerks || {}) };
+    sentinel.maxCharges = Math.max(3, activePerks.sentinelXpMult > 1 ? 5 : 3);
+    hitStopTimer = 0;
 
     botMode = false;
     botTypeTimer = 0;
@@ -1218,9 +1561,10 @@
       AudioFX.playPickup();
       spawnFloatingText(p.x, p.y - 10, `+1 ⚡ EMP${suffix}`, '#ff9f1c');
     } else if (p.type === 'atom') {
-      player.atoms = Math.min(12, player.atoms + 2);
+      player.atoms = Math.min(MAX_ATOMS, player.atoms + 2);
       AudioFX.playShieldGain();
-      spawnFloatingText(p.x, p.y - 12, `+2 ⚛️ ATIVADOR ATÔMICO!${suffix}`, '#38f2ff');
+      const radIcon = player.atoms >= 15 ? '☢️' : '⚛️';
+      spawnFloatingText(p.x, p.y - 12, `+2 ${radIcon} ÁTOMOS (${player.atoms}/${MAX_ATOMS})!${suffix}`, getRadioactiveColor(player.atoms));
     } else if (p.type === 'accumulator') {
       player.weaponAcc++;
       beamCharge = Math.min(100, beamCharge + 35);
@@ -1299,6 +1643,8 @@
     player.atoms = mutators.noatoms ? 0 : 3;
     player.weaponAcc = 0;
     player.weaponLevel = 1;
+    lastShipForm = 1;
+    radioactiveWaveTimer = 3.2;
     sentinel.charges = 1;
     sentinel.activeAmmo = 0;
     sentinel.fireTimer = 0;
@@ -1314,7 +1660,11 @@
     wingman.targetAngle = -Math.PI / 2;
     wingman.recoil = 0;
     wingman.fireTimer = 0;
+    wingman.pulseCooldown = 0;
     wingman.targetEnemy = null;
+    activePerks = createDefaultPerks();
+    sentinel.maxCharges = 3;
+    hitStopTimer = 0;
     campaignCleared = false;
     botTypeTimer = 0;
     recentHitTimes = [];
@@ -1416,7 +1766,7 @@
   function fireAtomicSpecial() {
     if (state !== 'playing' || player.weaponAcc < 3) return false;
     player.weaponAcc -= 3;
-    player.atoms = Math.min(12, player.atoms + 3);
+    player.atoms = Math.min(MAX_ATOMS, player.atoms + 3);
     AudioFX.playAtomicSpecial();
     triggerShake(0.5, 11);
 
@@ -1638,6 +1988,11 @@
   }
 
   function handlePlayerDamage(collidingEnemy) {
+    // Contra-ataque em Ondas Radioativas de longo alcance sempre que for atingido tendo Átomos!
+    if (player.atoms > 0) {
+      emitRadioactiveWave(player.x, player.y, true);
+    }
+
     // Se encostar diretamente em algo externo: perde Proteção Externa ou Átomos antes da Vida!
     if (player.outerShield > 0 || player.atoms > 0) {
       let msg = 'PROTEÇÃO EXTERNA ABSORVEU!';
@@ -1741,7 +2096,7 @@
     hudLife.textContent = `❤️ ${player.life.toLocaleString('pt-BR')}`;
     hudLife.classList.toggle('low', player.life <= 35 && player.outerShield === 0);
     hudOuterShield.textContent = `🛡️ ${player.outerShield}`;
-    hudAtoms.textContent = `⚛️ ${player.atoms}`;
+    hudAtoms.textContent = player.atoms >= 15 ? `☢️ ${player.atoms}` : `⚛️ ${player.atoms}`;
     if (letterEchoTimer > 0) {
       hudEchoWrap.hidden = false;
       hudEcho.textContent = `⚡ ${Math.ceil(letterEchoTimer)}s`;
@@ -1814,6 +2169,59 @@
     } else {
       bossHud.hidden = true;
     }
+
+    updateFocusDock();
+  }
+
+  function updateFocusDock() {
+    if (!focusDock || !focusWordEl || !focusHintEl) return;
+    if (state !== 'playing') {
+      focusDock.hidden = true;
+      return;
+    }
+    focusDock.hidden = false;
+
+    if (lockedEnemy && !lockedEnemy._destroyed) {
+      const nextIdx = getNextUnhitIndex(lockedEnemy);
+      focusWordEl.innerHTML = '';
+      for (let i = 0; i < lockedEnemy.word.length; i++) {
+        const span = document.createElement('span');
+        span.textContent = lockedEnemy.word[i].toUpperCase();
+        if (lockedEnemy.hitMask[i]) {
+          span.className = 'fw-hit';
+        } else if (i === nextIdx) {
+          span.className = 'fw-next';
+        } else {
+          span.className = 'fw-rest';
+        }
+        focusWordEl.appendChild(span);
+      }
+    } else {
+      focusWordEl.textContent = '';
+    }
+
+    // Dica contextual convidativa conforme recursos prontos
+    let hintText = 'Digite a inicial de qualquer nave • Setas movem • F4 troca arma';
+    let isReady = false;
+    if (wave >= WINGMAN_UNLOCK_WAVE && !wingman.active) {
+      hintText = '🚀 Pressione F3 para ativar sua Segunda Nave Aliada!';
+      isReady = true;
+    } else if (beamCharge >= 100) {
+      hintText = '⚡ WAVE BEAM 100% — Pressione ENTER para disparar!';
+      isReady = true;
+    } else if (player.weaponAcc >= 3) {
+      hintText = '☄️ TEMPESTADE ATÔMICA PRONTA — Pressione BACKSPACE!';
+      isReady = true;
+    } else if (sentinel.charges > 0 && sentinel.activeAmmo === 0 && enemies.length >= 4) {
+      hintText = '🛰️ Pressione DELETE para chamar Drones Sentinelas!';
+      isReady = true;
+    } else if (lockedEnemy && !lockedEnemy._destroyed) {
+      const nextIdx = getNextUnhitIndex(lockedEnemy);
+      const nextCh = nextIdx >= 0 ? lockedEnemy.word[nextIdx].toUpperCase() : '';
+      hintText = nextCh ? `Próxima tecla: [ ${nextCh} ] • TAB troca de alvo` : 'Alvo destruído!';
+    }
+    focusHintEl.textContent = hintText;
+    focusHintEl.classList.toggle('ready', isReady);
   }
 
   function triggerShake(duration, intensity) {
@@ -1907,11 +2315,12 @@
 
     // Efeitos especiais dos 4 novos sistemas de armas (Atalho F4) — tanto Jogador quanto Nave Aliada!
     if (activeWeaponMode === 'tesla') {
-      // Arco Tesla: salta raios elétricos em cadeia para até 2 inimigos próximos!
+      // Arco Tesla: salta raios elétricos em cadeia (ampliado por cartas Roguelike!)
+      const maxChains = 2 + (activePerks.teslaBonus || 0);
       const chainTargets = enemies
         .filter((e) => e.id !== enemy.id && !e._destroyed && isEnemyVisible(e, false))
         .sort((a, b) => Math.hypot(a.x - enemy.x, a.y - enemy.y) - Math.hypot(b.x - enemy.x, b.y - enemy.y))
-        .slice(0, 2);
+        .slice(0, maxChains);
       let prevX = enemy.x;
       let prevY = enemy.y;
       for (const ct of chainTargets) {
@@ -1976,11 +2385,13 @@
         }
       }
     } else if (activeWeaponMode === 'swarm') {
-      // Enxame de Mísseis: lança micromíssil extra em outro alvo visível!
-      const alt = enemies
+      // Enxame de Mísseis: lança micromísseis extras em outros alvos visíveis!
+      const swarmCount = 1 + (activePerks.swarmExtra || 0);
+      const alts = enemies
         .filter((e) => e.id !== enemy.id && !e._destroyed && isEnemyVisible(e, false))
-        .sort((a, b) => b.y - a.y)[0];
-      if (alt) {
+        .sort((a, b) => b.y - a.y)
+        .slice(0, swarmCount);
+      for (const alt of alts) {
         const idx = getNextUnhitIndex(alt);
         if (idx >= 0) {
           playerMissiles.push({
@@ -1996,12 +2407,13 @@
       }
     } else if (activeWeaponMode === 'vortex') {
       // Vórtice Gravitacional: puxa e desacelera inimigos próximos ao ponto de impacto!
+      const vMult = 1 + (activePerks.vortexBonus || 0);
       if (shockwaves.length < 36) {
         shockwaves.push({
           x: enemy.x,
           y: enemy.y,
           radius: 12,
-          maxRadius: 115,
+          maxRadius: 115 * vMult,
           alpha: 0.7,
           color: '#c084fc'
         });
@@ -2009,9 +2421,9 @@
       for (const near of enemies) {
         if (near.id === enemy.id || near._destroyed || near.type === 'boss') continue;
         const d = Math.hypot(near.x - enemy.x, near.y - enemy.y);
-        if (d > 8 && d <= 155) {
-          near.x += ((enemy.x - near.x) / d) * 14;
-          near.y = Math.max(20, near.y - 10);
+        if (d > 8 && d <= 155 * vMult) {
+          near.x += ((enemy.x - near.x) / d) * (14 * vMult);
+          near.y = Math.max(20, near.y - 10 * vMult);
           near.hitFlash = Math.max(near.hitFlash, 0.14);
         }
       }
@@ -2033,9 +2445,12 @@
       });
     }
 
-    // Carrega barra R-Type Wave Beam a cada acerto (ajustado pela postura tática!)
+    // Carrega barra R-Type Wave Beam a cada acerto (ajustado pela postura tática e cartas!)
     const waveChargeBonus = Math.min(4, (wave - 1) * 0.35);
-    beamCharge = Math.min(100, beamCharge + ((precisionFocus ? 6 : 4.5) + waveChargeBonus) * STANCES[stance].beamMult);
+    beamCharge = Math.min(
+      100,
+      beamCharge + ((precisionFocus ? 6 : 4.5) + waveChargeBonus) * STANCES[stance].beamMult * (activePerks.beamMult || 1)
+    );
 
     // Disparo auxiliar do Force Pod conforme cristal coletado (evolui a cada onda!)
     if (forcePod.crystal === 'red') {
@@ -2402,19 +2817,59 @@
 
     const stanceInfo = STANCES[stance];
     const perfectMult = !enemy.hadMiss ? stanceInfo.perfectBonus : 1.0;
-    const gained = Math.round(enemy.points * mult * tier.scoreMult * precisionMult * stanceInfo.scoreMult * perfectMult * getMutatorScoreMult());
+    const gained = Math.round(
+      enemy.points *
+      mult *
+      tier.scoreMult *
+      precisionMult *
+      stanceInfo.scoreMult *
+      perfectMult *
+      getMutatorScoreMult() *
+      (activePerks.scoreMult || 1)
+    );
     let lifeBonus = enemy.lifeGain || 10;
     if (enemy.type === 'boss') {
       // Chefe destruído: 20 a 45 vidas dependendo do tamanho total das palavras
       lifeBonus = Math.max(20, Math.min(45, Math.round((enemy.totalLetters || 24) * 0.85)));
+      hitStopTimer = prefersReducedMotion ? 0 : 0.045;
+    } else if (enemy.type === 'frigate') {
+      lifeBonus = Math.max(8, Math.min(18, Math.round((enemy.word.length || 6) * 1.3)));
+      hitStopTimer = prefersReducedMotion ? 0 : 0.025;
     } else if (enemy.convergedOnce) {
       // Nave convergida (Onda 20+): 5 a 15 vidas dependendo do tamanho das palavras
       lifeBonus = Math.max(5, Math.min(15, Math.round((enemy.totalLetters || 8) * 0.65)));
     } else if (enemy.type !== 'missile') {
       lifeBonus = Math.max(5, Math.min(15, Math.round((enemy.word.length || 5) * 1.25)));
     }
+    lifeBonus = Math.round(lifeBonus * (activePerks.lifeMult || 1));
     score += gained;
     player.life += lifeBonus;
+
+    // Carta Explosão em Cadeia: inimigo destruído arranca 1 letra de vizinhos próximos!
+    if (activePerks.novaBlast > 0) {
+      const blastR = 120 + activePerks.novaBlast * 35;
+      shockwaves.push({
+        x: enemy.x,
+        y: enemy.y,
+        radius: 10,
+        maxRadius: blastR,
+        alpha: 0.72,
+        color: '#ff9f1c'
+      });
+      for (const near of [...enemies]) {
+        if (!near || near._destroyed || near.id === enemy.id || near.type === 'boss') continue;
+        if (Math.hypot(near.x - enemy.x, near.y - enemy.y) <= blastR) {
+          const nIdx = getNextUnhitIndex(near);
+          if (nIdx >= 0) {
+            near.hitMask[nIdx] = true;
+            near.hitFlash = 0.18;
+            if (countUnhitLetters(near) <= 0) {
+              completeEnemyWord(near);
+            }
+          }
+        }
+      }
+    }
     kills++;
     if (kills % 15 === 0) {
       player.weaponAcc++;
@@ -2512,6 +2967,11 @@
     correctKeys++;
     combo++;
     if (combo > bestCombo) bestCombo = combo;
+    if (combo === 15) spawnFloatingText(player.x, player.y - 68, '✨ ÓTIMO RITMO!', '#38f2ff');
+    else if (combo === 35) spawnFloatingText(player.x, player.y - 68, '🔥 INCRÍVEL!', '#ff9f1c');
+    else if (combo === 60) spawnFloatingText(player.x, player.y - 68, '⚡ IMPARÁVEL!', '#fde047');
+    else if (combo === 100) spawnFloatingText(player.x, player.y - 68, '👑 MESTRE ESTELAR!', '#c084fc');
+    else if (combo === 150) spawnFloatingText(player.x, player.y - 68, '🌌 LENDÁRIO!', '#34d399');
     addSentinelXP(1);
     trackFastTypingBurst();
 
@@ -2551,30 +3011,51 @@
 
   // Loop de atualização
   function update(dt) {
-    const starFactor = prefersReducedMotion ? 0.25 : 1;
-    for (const s of stars) {
-      s.y += s.speed * starFactor * dt;
-      s.twinkle += dt * 3;
-      if (s.y > height + 4) {
-        s.y = -4;
-        s.x = Math.random() * width;
+    const bgBoost = letterEchoTimer > 0 ? 2.1 : waveBannerTimer > 0.6 ? 1.55 : 1.0;
+    if (SpaceBG) {
+      SpaceBG.update(dt, prefersReducedMotion, bgBoost);
+    } else {
+      const starFactor = prefersReducedMotion ? 0.25 : 1;
+      for (const s of stars) {
+        s.y += s.speed * starFactor * dt;
+        s.twinkle += dt * 3;
+        if (s.y > height + 4) {
+          s.y = -4;
+          s.x = Math.random() * width;
+        }
       }
-    }
-    for (const n of nebulae) {
-      n.y += n.speed * starFactor * dt;
-      if (n.y - n.r > height + 40) {
-        n.y = -n.r - 40;
-        n.x = width * (0.15 + Math.random() * 0.7);
+      for (const n of nebulae) {
+        n.y += n.speed * starFactor * dt;
+        if (n.y - n.r > height + 40) {
+          n.y = -n.r - 40;
+          n.x = width * (0.15 + Math.random() * 0.7);
+        }
       }
-    }
-    planet.y += 4.5 * starFactor * dt;
-    if (planet.y - planet.r > height + 120) {
-      planet.y = -planet.r - 120;
-      planet.x = width * (0.18 + Math.random() * 0.64);
+      planet.y += 4.5 * starFactor * dt;
+      if (planet.y - planet.r > height + 120) {
+        planet.y = -planet.r - 120;
+        planet.x = width * (0.18 + Math.random() * 0.64);
+      }
     }
 
     if (state !== 'playing') {
+      menuPreviewTime += dt;
+      if (state === 'menu') {
+        player.x = width * 0.5 + Math.sin(menuPreviewTime * 0.9) * 32;
+        player.y = height - 68 + Math.cos(menuPreviewTime * 1.4) * 6;
+        player.vx = Math.cos(menuPreviewTime * 0.9) * 90;
+        player.vy = -Math.sin(menuPreviewTime * 1.4) * 20;
+        player.angle = -Math.PI / 2;
+        player.shieldPulse += dt * 2.0;
+      }
       updateParticlesAndFX(dt);
+      return;
+    }
+
+    // Micro hit-stop cinematográfico ao destruir Chefes/Fragatas
+    if (hitStopTimer > 0) {
+      hitStopTimer = Math.max(0, hitStopTimer - dt);
+      updateParticlesAndFX(dt * 0.35);
       return;
     }
 
@@ -2834,7 +3315,9 @@
       wingman.x = Math.max(36, Math.min(width - 36, wingman.x + wingman.vx * dt));
       wingman.y = Math.max(Math.max(120, height * 0.22), Math.min(height - 44, wingman.y + wingman.vy * dt));
 
-      // Seleção de alvo: PRIORIZA inimigos DIFERENTES do alvo travado pelo jogador!
+      // Seleção de alvo estilo BOT TÁTICO:
+      // 1) Intercepta mísseis/meteoros próximos do jogador primeiro!
+      // 2) Depois limpa outros inimigos visíveis (diferentes do alvo travado pelo jogador) mais próximos da base!
       if (
         wingman.targetEnemy &&
         (wingman.targetEnemy._destroyed ||
@@ -2843,6 +3326,14 @@
           (lockedEnemy && wingman.targetEnemy.id === lockedEnemy.id && visibleEnemies.length > 1))
       ) {
         wingman.targetEnemy = null;
+      }
+
+      const urgentThreat = visibleEnemies
+        .filter((e) => (e.type === 'missile' || e.type === 'meteor') && Math.hypot(e.x - player.x, e.y - player.y) < 300)
+        .sort((a, b) => Math.hypot(a.x - player.x, a.y - player.y) - Math.hypot(b.x - player.x, b.y - player.y))[0];
+
+      if (urgentThreat && (!wingman.targetEnemy || (wingman.targetEnemy.type !== 'missile' && wingman.targetEnemy.type !== 'meteor'))) {
+        wingman.targetEnemy = urgentThreat;
       }
 
       if (!wingman.targetEnemy && visibleEnemies.length > 0) {
@@ -2854,11 +3345,53 @@
         wingman.targetEnemy = pool[0];
       }
 
-      // Disparo com o MESMO desempenho/poder do jogador, creditando pontos e forças ao jogador
+      // Pulso Auxiliar Tático da Nave Bot (a cada ~10s quando há 4+ inimigos visíveis)
+      if (wingman.pulseCooldown > 0) wingman.pulseCooldown -= dt;
+      if (wingman.pulseCooldown <= 0 && visibleEnemies.length >= 4) {
+        const cd = Math.max(5.5, 10.5 - (activePerks.wingmanTurbo || 0) * 1.5);
+        wingman.pulseCooldown = cd;
+        const pulseTargets = visibleEnemies
+          .filter((e) => !e._destroyed && e.type !== 'boss')
+          .sort((a, b) => b.y - a.y)
+          .slice(0, 3);
+        if (pulseTargets.length > 0) {
+          shockwaves.push({
+            x: wingman.x,
+            y: wingman.y,
+            radius: 12,
+            maxRadius: 150,
+            alpha: 0.72,
+            color: '#c084fc'
+          });
+          spawnFloatingText(wingman.x, wingman.y - 36, '⚡ PULSO BOT AUXILIAR!', '#c084fc');
+          for (const pt of pulseTargets) {
+            lasers.push({
+              x: wingman.x,
+              y: wingman.y,
+              targetX: pt.x,
+              targetY: pt.y,
+              life: 0.2,
+              maxLife: 0.2,
+              width: 3.4,
+              color: '#c084fc',
+              precisionCore: true
+            });
+            pt.y = Math.max(24, pt.y - 26);
+            const idx = getNextUnhitIndex(pt);
+            if (idx >= 0) {
+              pt.hitMask[idx] = true;
+              if (countUnhitLetters(pt) <= 0) completeEnemyWord(pt);
+            }
+          }
+        }
+      }
+
+      // Disparo com DESEMPENHO DE BOT REAL (cadência ágil ~0.105s, turbinada por Aliada Overclock)
       wingman.fireTimer -= dt;
       if (wingman.fireTimer <= 0 && wingman.targetEnemy) {
-        const cadence = Math.max(0.11, 0.23 - Math.min(0.11, (player.weaponLevel - 1) * 0.01));
-        wingman.fireTimer = cadence;
+        const baseBotCadence = 0.105;
+        const turboMult = 1 + (activePerks.wingmanTurbo || 0) * 0.30;
+        wingman.fireTimer = Math.max(0.055, baseBotCadence / turboMult);
         const tgt = wingman.targetEnemy;
         const nextIdx = getNextUnhitIndex(tgt);
         if (nextIdx >= 0) {
@@ -2883,28 +3416,41 @@
       }
     }
 
-    // Defesa 360° em Átomos Orbitais: intercepta mísseis e inimigos de todos os lados!
-    player.atomAngle += (prefersReducedMotion ? 1.0 : 3.2) * dt;
+    // Defesa 360° em Átomos Orbitais (até 50 átomos, raio ampliado e radioatividade crescente!):
+    player.atomAngle += (prefersReducedMotion ? 1.0 : 3.2 + player.atoms * 0.04) * dt;
     if (player.atomHitCooldown > 0) player.atomHitCooldown -= dt;
     if (player.atoms > 0) {
-      const atomRadius = 56;
+      const atomRadius = getAtomOrbitRadius();
+      const radColor = getRadioactiveColor(player.atoms);
+
+      // Ondas radioativas passivas de longo alcance quando >= 10 átomos
+      if (player.atoms >= 10) {
+        radioactiveWaveTimer -= dt;
+        if (radioactiveWaveTimer <= 0) {
+          radioactiveWaveTimer = Math.max(1.5, 4.4 - player.atoms * 0.055);
+          emitRadioactiveWave(player.x, player.y, false);
+        }
+      }
+
       for (const e of [...enemies]) {
         if (!e || e._destroyed) continue;
         const da = Math.hypot(e.x - player.x, e.y - player.y);
         if (da <= atomRadius + e.radius && da > e.radius + 22) {
           if (e.type === 'missile') {
-            spawnExplosion(e.x, e.y, '#38f2ff', 14);
+            spawnExplosion(e.x, e.y, radColor, 14);
             completeEnemyWord(e);
+            if (player.atoms >= 8) emitRadioactiveWave(player.x, player.y, true);
             continue;
           }
           if (player.atomHitCooldown <= 0 && e.type !== 'boss') {
             player.atomHitCooldown = 0.28;
-            // Átomos repelem e arrancam letra do inimigo que encosta na órbita!
+            // Átomos repelem, arrancam letra e disparam onda radioativa de alcance!
             const pushAng = Math.atan2(e.y - player.y, e.x - player.x);
-            e.x += Math.cos(pushAng) * 28;
-            e.y += Math.sin(pushAng) * 28;
+            e.x += Math.cos(pushAng) * 32;
+            e.y += Math.sin(pushAng) * 32;
             e.hitFlash = 0.16;
-            spawnExplosion(e.x, e.y, '#38f2ff', 8);
+            spawnExplosion(e.x, e.y, radColor, 10);
+            if (player.atoms >= 8) emitRadioactiveWave(player.x, player.y, true);
             const nIdx = getNextUnhitIndex(e);
             if (nIdx >= 0) {
               e.hitMask[nIdx] = true;
@@ -3095,7 +3641,12 @@
             playMode = 'endless';
             updateHUD();
           }
-          startWave(wave + 1);
+          // Ao derrotar um Chefe de Setor (a cada 5 ondas), abre escolha de 1 de 3 Cartas Roguelike!
+          if (wave % 5 === 0) {
+            openUpgradeSelection(wave + 1);
+          } else {
+            startWave(wave + 1);
+          }
         }
       }
     }
@@ -3261,6 +3812,12 @@
   }
 
   function updateParticlesAndFX(dt) {
+    // Limites rígidos para manter 60 FPS constantes até a onda 100.000.000+!
+    if (particles.length > 180) particles.splice(0, particles.length - 180);
+    if (lasers.length > 90) lasers.splice(0, lasers.length - 90);
+    if (shockwaves.length > 42) shockwaves.splice(0, shockwaves.length - 42);
+    if (floatingTexts.length > 36) floatingTexts.splice(0, floatingTexts.length - 36);
+
     for (let i = lasers.length - 1; i >= 0; i--) {
       lasers[i].life -= dt;
       if (lasers[i].life <= 0) lasers.splice(i, 1);
@@ -3334,91 +3891,34 @@
     ctx.save();
 
     const sector = getSector(wave);
-    const bgGrad = ctx.createRadialGradient(
-      width * 0.5,
-      height * 0.85,
-      40,
-      width * 0.5,
-      height * 0.5,
-      Math.max(width, height) * 0.92
-    );
-    bgGrad.addColorStop(0, sector.bgInner);
-    bgGrad.addColorStop(0.55, sector.bgMid);
-    bgGrad.addColorStop(1, sector.bgOuter);
-    ctx.fillStyle = bgGrad;
-    ctx.fillRect(0, 0, width, height);
+    const warpFactor = letterEchoTimer > 0 ? 0.85 : waveBannerTimer > 0.8 ? 0.45 : 0;
+
+    if (SpaceBG) {
+      SpaceBG.draw(ctx, sector, {
+        activePlayTime: state === 'menu' ? menuPreviewTime : activePlayTime,
+        reducedMotion: prefersReducedMotion,
+        warpFactor
+      });
+    } else {
+      const bgGrad = ctx.createRadialGradient(
+        width * 0.5,
+        height * 0.85,
+        40,
+        width * 0.5,
+        height * 0.5,
+        Math.max(width, height) * 0.92
+      );
+      bgGrad.addColorStop(0, sector.bgInner);
+      bgGrad.addColorStop(0.55, sector.bgMid);
+      bgGrad.addColorStop(1, sector.bgOuter);
+      ctx.fillStyle = bgGrad;
+      ctx.fillRect(0, 0, width, height);
+    }
 
     if (shakeTime > 0 && !prefersReducedMotion) {
       const sx = (Math.random() - 0.5) * shakeIntensity * 2;
       const sy = (Math.random() - 0.5) * shakeIntensity * 2;
       ctx.translate(sx, sy);
-    }
-
-    // Grade espacial sutil em perspectiva (efeito radar cósmico 3D)
-    ctx.save();
-    ctx.strokeStyle = `${sector.accent}14`;
-    ctx.lineWidth = 1;
-    const gridSpacing = 72;
-    const gridOffset = (activePlayTime * (prefersReducedMotion ? 10 : 38)) % gridSpacing;
-    for (let y = gridOffset; y < height; y += gridSpacing) {
-      ctx.beginPath();
-      ctx.moveTo(0, y);
-      ctx.lineTo(width, y);
-      ctx.stroke();
-    }
-    for (let x = 0; x <= width; x += gridSpacing * 1.4) {
-      ctx.beginPath();
-      ctx.moveTo(x, 0);
-      ctx.lineTo(x, height);
-      ctx.stroke();
-    }
-    ctx.restore();
-
-    // Nebulosas volumétricas em paralaxe por setor
-    for (const n of nebulae) {
-      ctx.save();
-      const ng = ctx.createRadialGradient(n.x, n.y, 10, n.x, n.y, n.r);
-      ng.addColorStop(0, `${sector.accent}22`);
-      ng.addColorStop(0.55, `${sector.accent}09`);
-      ng.addColorStop(1, 'rgba(0,0,0,0)');
-      ctx.fillStyle = ng;
-      ctx.beginPath();
-      ctx.arc(n.x, n.y, n.r, 0, Math.PI * 2);
-      ctx.fill();
-      ctx.restore();
-    }
-
-    // Planeta distante com anel em paralaxe profunda
-    ctx.save();
-    ctx.translate(planet.x, planet.y);
-    const pg = ctx.createRadialGradient(-planet.r * 0.35, -planet.r * 0.35, planet.r * 0.1, 0, 0, planet.r);
-    pg.addColorStop(0, `${sector.accent}55`);
-    pg.addColorStop(0.55, sector.bgInner);
-    pg.addColorStop(1, '#02040a');
-    ctx.fillStyle = pg;
-    ctx.beginPath();
-    ctx.arc(0, 0, planet.r, 0, Math.PI * 2);
-    ctx.fill();
-    if (planet.hasRing) {
-      ctx.rotate(-0.28);
-      ctx.strokeStyle = `${sector.accent}44`;
-      ctx.lineWidth = 6;
-      ctx.beginPath();
-      ctx.ellipse(0, 0, planet.r * 1.75, planet.r * 0.34, 0, 0, Math.PI * 2);
-      ctx.stroke();
-    }
-    ctx.restore();
-
-    // Estrelas cintilantes com brilho cruzado nas maiores
-    for (const s of stars) {
-      const tw = 0.72 + Math.sin(s.twinkle || 0) * 0.28;
-      ctx.fillStyle = `rgba(220, 240, 255, ${s.alpha * tw})`;
-      ctx.fillRect(s.x, s.y, s.size, s.size);
-      if (s.size > 2.2) {
-        ctx.fillStyle = `rgba(56, 242, 255, ${s.alpha * 0.35 * tw})`;
-        ctx.fillRect(s.x - 2, s.y + 0.8, s.size + 4, 1);
-        ctx.fillRect(s.x + 0.8, s.y - 2, 1, s.size + 4);
-      }
     }
 
     // Alerta de proximidade crítica
@@ -3770,16 +4270,33 @@
     ctx.lineWidth = player.life > 35 ? 2 : 1.6;
     ctx.stroke();
 
-    // Órbitas Atômicas 360° (elétrons defensivos girando em todos os ângulos)
+    // Órbitas Atômicas 360° (até 50 átomos, raio crescente e brilho radioativo progressivo!)
     if (player.atoms > 0) {
-      const orbitR = 54;
-      const rings = Math.min(3, Math.ceil(player.atoms / 2));
+      const orbitR = getAtomOrbitRadius();
+      const radColor = getRadioactiveColor(player.atoms);
+      const radIntensity = Math.min(1, player.atoms / MAX_ATOMS);
+
+      // Aura radioativa nuclear pulsante a partir de 10+ átomos
+      if (player.atoms >= 10) {
+        ctx.save();
+        const radGlow = ctx.createRadialGradient(player.x, player.y, orbitR * 0.35, player.x, player.y, orbitR * 1.18);
+        radGlow.addColorStop(0, `rgba(163, 230, 53, ${(0.06 + radIntensity * 0.14).toFixed(3)})`);
+        radGlow.addColorStop(0.65, `rgba(132, 204, 22, ${(0.04 + radIntensity * 0.1).toFixed(3)})`);
+        radGlow.addColorStop(1, 'rgba(0, 0, 0, 0)');
+        ctx.fillStyle = radGlow;
+        ctx.beginPath();
+        ctx.arc(player.x, player.y, orbitR * 1.18, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.restore();
+      }
+
+      const rings = Math.min(6, Math.max(1, Math.ceil(player.atoms / 4)));
       for (let r = 0; r < rings; r++) {
         ctx.save();
         ctx.translate(player.x, player.y);
-        ctx.rotate((r * Math.PI) / rings + player.atomAngle * 0.2);
-        ctx.strokeStyle = 'rgba(56, 242, 255, 0.28)';
-        ctx.lineWidth = 1.4;
+        ctx.rotate((r * Math.PI) / rings + player.atomAngle * 0.22);
+        ctx.strokeStyle = player.atoms >= 15 ? `rgba(163, 230, 53, ${0.22 + radIntensity * 0.3})` : 'rgba(56, 242, 255, 0.3)';
+        ctx.lineWidth = 1.4 + radIntensity * 0.8;
         ctx.beginPath();
         ctx.ellipse(0, 0, orbitR, orbitR * 0.44, 0, 0, Math.PI * 2);
         ctx.stroke();
@@ -3787,7 +4304,7 @@
       }
       for (let a = 0; a < player.atoms; a++) {
         const ringIdx = a % rings;
-        const tilt = (ringIdx * Math.PI) / rings + player.atomAngle * 0.2;
+        const tilt = (ringIdx * Math.PI) / rings + player.atomAngle * 0.22;
         const theta = player.atomAngle * (ringIdx % 2 === 0 ? 1 : -1) + (a * Math.PI * 2) / player.atoms;
         const lx = Math.cos(theta) * orbitR;
         const ly = Math.sin(theta) * (orbitR * 0.44);
@@ -3795,21 +4312,21 @@
         const ay = player.y + lx * Math.sin(tilt) + ly * Math.cos(tilt);
 
         ctx.save();
-        ctx.fillStyle = '#38f2ff';
-        ctx.shadowColor = '#38f2ff';
-        ctx.shadowBlur = 10;
+        ctx.fillStyle = radColor;
+        ctx.shadowColor = radColor;
+        ctx.shadowBlur = 8 + radIntensity * 8;
         ctx.beginPath();
-        ctx.arc(ax, ay, 4.5, 0, Math.PI * 2);
+        ctx.arc(ax, ay, player.atoms > 25 ? 3.8 : 4.5, 0, Math.PI * 2);
         ctx.fill();
         ctx.fillStyle = '#ffffff';
         ctx.beginPath();
-        ctx.arc(ax, ay, 2, 0, Math.PI * 2);
+        ctx.arc(ax, ay, 1.7, 0, Math.PI * 2);
         ctx.fill();
         ctx.restore();
       }
     }
 
-    // Camadas visuais de Proteção Externa (anéis orbitais energizados)
+    // Camadas visuais de Proteção Externa (raio ampliado para maior cobertura defensiva!)
     const visibleLayers = Math.min(5, player.outerShield);
     for (let layer = 0; layer < visibleLayers; layer++) {
       ctx.save();
@@ -3818,9 +4335,9 @@
       const rot = prefersReducedMotion ? layer * 0.6 : player.shieldPulse * 0.45 * dir + layer;
       ctx.rotate(rot);
       ctx.beginPath();
-      ctx.arc(0, 0, 38 + layer * 7, 0, Math.PI * 2);
-      ctx.strokeStyle = layer % 2 === 0 ? 'rgba(56, 242, 255, 0.72)' : 'rgba(52, 211, 153, 0.62)';
-      ctx.lineWidth = 2.2;
+      ctx.arc(0, 0, 44 + layer * 8, 0, Math.PI * 2);
+      ctx.strokeStyle = layer % 2 === 0 ? 'rgba(56, 242, 255, 0.75)' : 'rgba(52, 211, 153, 0.65)';
+      ctx.lineWidth = 2.4;
       ctx.setLineDash([14, 8]);
       ctx.stroke();
       ctx.restore();
@@ -3838,12 +4355,8 @@
       ctx.restore();
     }
 
-    // Casco metálico sombreado HD que MUDA DE FORMA conforme o nível de evolução (5 formas!)
-    const shipForm =
-      player.weaponLevel >= 12 ? 5 :
-      player.weaponLevel >= 8 ? 4 :
-      player.weaponLevel >= 5 ? 3 :
-      player.weaponLevel >= 3 ? 2 : 1;
+    // Casco 3D com 8 TRANSFORMAÇÕES ÉPICAS conforme o poder da nave!
+    const shipForm = getShipForm(player.weaponLevel);
 
     // Renderização 3D em tempo real (Camada 3) — com fallback instantâneo para o 2D original se desativado!
     if (render3D && Ship3D && typeof Ship3D.drawShip3D === 'function') {
@@ -3860,7 +4373,7 @@
         echoActive: letterEchoTimer > 0,
         beamReady: beamCharge >= 80,
         isWingman: false,
-        time: activePlayTime
+        time: state === 'menu' ? menuPreviewTime : activePlayTime
       });
       ctx.restore();
       return;
@@ -4028,11 +4541,7 @@
     ctx.lineWidth = 1.6;
     ctx.stroke();
 
-    const shipForm =
-      player.weaponLevel >= 12 ? 5 :
-      player.weaponLevel >= 8 ? 4 :
-      player.weaponLevel >= 5 ? 3 :
-      player.weaponLevel >= 3 ? 2 : 1;
+    const shipForm = getShipForm(player.weaponLevel);
 
     if (render3D && Ship3D && typeof Ship3D.drawShip3D === 'function') {
       Ship3D.drawShip3D(ctx, {
@@ -4073,6 +4582,11 @@
   }
 
   function drawEnemyShip(e, isLocked) {
+    if (render3D && Enemies3D && typeof Enemies3D.drawEnemy3D === 'function') {
+      Enemies3D.drawEnemy3D(ctx, e, isLocked, activePlayTime);
+      return;
+    }
+
     ctx.save();
     ctx.translate(e.x, e.y);
 
@@ -4770,6 +5284,15 @@
 
   window.addEventListener('keydown', (e) => {
     if (e.ctrlKey || e.metaKey || e.altKey || e.key === 'Dead') return;
+
+    // Seleção rápida de Carta Roguelike pelas teclas 1, 2 ou 3
+    if (upgradeDialog && upgradeDialog.open) {
+      if (e.key === '1' || e.key === '2' || e.key === '3') {
+        e.preventDefault();
+        chooseUpgradeCard(Number(e.key) - 1);
+      }
+      return;
+    }
 
     if (state === 'playing') {
       if (e.key in keysHeld) {

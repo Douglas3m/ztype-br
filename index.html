@@ -8,7 +8,9 @@
   <link rel="stylesheet" href="styles.css">
   <script defer src="words.js"></script>
   <script defer src="audio.js"></script>
+  <script defer src="spacebg.js"></script>
   <script defer src="ship3d.js"></script>
+  <script defer src="enemies3d.js"></script>
   <script defer src="game.js"></script>
 </head>
 <body>
@@ -178,7 +180,7 @@
     <!-- Tela inicial -->
     <section class="start-screen" id="start-screen" aria-label="Menu inicial">
       <div class="start-card">
-        <p class="eyebrow">DEFESA ESPACIAL 3D • v3.2 INFINITE EDITION • 10.000.000+ POSSIBILIDADES</p>
+        <p class="eyebrow">DEFESA ESPACIAL 3D • v3.3 RADIOACTIVE INFINITE • 100.000.000+ ONDAS</p>
         <h1 class="game-title">ZTYPE <span class="title-br">BR</span></h1>
         <p class="subtitle">
           Digite palavras em português para comandar sua nave 3D, liberar a Nave Aliada na Onda 10 e explorar setores infinitos.
@@ -259,6 +261,12 @@
     <div class="wave-banner" id="wave-banner" aria-live="polite" hidden>
       <span class="wave-banner-sub" id="wave-banner-sub">SETOR 01 • ÓRBITA TERRESTRE</span>
       <strong class="wave-banner-title" id="wave-banner-text">ONDA 01</strong>
+    </div>
+
+    <!-- Visor convidativo de alvo e dica contextual (rodapé discreto) -->
+    <div class="focus-dock" id="focus-dock" hidden aria-live="off">
+      <div class="focus-word" id="focus-word"></div>
+      <div class="focus-hint" id="focus-hint">Digite a inicial de qualquer nave para travar mira</div>
     </div>
   </main>
 
@@ -406,6 +414,14 @@
       <button type="submit" value="restart" class="btn-secondary">Reiniciar</button>
       <button type="submit" value="menu" class="btn-ghost">Menu Inicial</button>
     </form>
+  </dialog>
+
+  <!-- Diálogo: Escolha Tática Roguelike (1 de 3 Cartas após Chefe de Setor) -->
+  <dialog id="upgrade-dialog" class="game-dialog upgrade-dialog" aria-labelledby="upgrade-title" closedby="none">
+    <p class="upgrade-eyebrow">CHEFE DERROTADO • EVOLUÇÃO TÁTICA</p>
+    <h1 id="upgrade-title">Escolha 1 Carta de Melhoria</h1>
+    <p class="dialog-copy">Selecione uma evolução permanente para esta missão (ou pressione <kbd>1</kbd>, <kbd>2</kbd> ou <kbd>3</kbd>):</p>
+    <div id="upgrade-cards-grid" class="upgrade-cards-grid" role="group" aria-label="Cartas de upgrade disponíveis"></div>
   </dialog>
 
   <!-- Diálogo: Fim de Jogo -->

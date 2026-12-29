@@ -576,7 +576,8 @@ window.ZTypeWords = (() => {
     for (const w of all) {
       if (!forbiddenFirstLetters.has(normalizeChar(w[0]))) return w;
     }
-    return null;
+    // Fallback garantido caso todas as 26 iniciais estejam ocupadas na tela (evita travar spawn em ondas altas)
+    return all[0] || 'astro';
   }
 
   // Gerador Procedural Infinito de Setores & Chefes (para modo ilimitado / pós-onda 20)
@@ -603,6 +604,24 @@ window.ZTypeWords = (() => {
     'VALQUÍRIA', 'FÊNIX', 'CÉBERO', 'EXCALIBUR'
   ];
 
+  function hslToHex(h, s, l) {
+    h = ((h % 360) + 360) % 360;
+    s /= 100;
+    l /= 100;
+    const c = (1 - Math.abs(2 * l - 1)) * s;
+    const x = c * (1 - Math.abs(((h / 60) % 2) - 1));
+    const m = l - c / 2;
+    let r = 0, g = 0, b = 0;
+    if (h < 60) { r = c; g = x; }
+    else if (h < 120) { r = x; g = c; }
+    else if (h < 180) { g = c; b = x; }
+    else if (h < 240) { g = x; b = c; }
+    else if (h < 300) { r = x; b = c; }
+    else { r = c; b = x; }
+    const toHex = (v) => Math.round((v + m) * 255).toString(16).padStart(2, '0');
+    return `#${toHex(r)}${toHex(g)}${toHex(b)}`;
+  }
+
   function generateProceduralSector(sectorIndex) {
     // 4 setores clássicos preservados exatamente iguais para não quebrar nada!
     const classics = [
@@ -614,18 +633,18 @@ window.ZTypeWords = (() => {
     if (sectorIndex >= 0 && sectorIndex < classics.length) {
       return classics[sectorIndex];
     }
-    const seed = sectorIndex * 2654435761 >>> 0;
-    const hue = (seed % 360);
+    const seed = (Math.imul(sectorIndex + 1, 2654435761)) >>> 0;
+    const hue = seed % 360;
     const pre = SECTOR_PREFIXES[(seed >>> 4) % SECTOR_PREFIXES.length];
     const adj = SECTOR_ADJECTIVES[(seed >>> 9) % SECTOR_ADJECTIVES.length];
     const grk = SECTOR_GREEK[(seed >>> 15) % SECTOR_GREEK.length];
     return {
       num: sectorIndex + 1,
       name: `${pre} ${adj} ${grk}-${sectorIndex + 1}`,
-      bgInner: `hsl(${hue}, 58%, 13%)`,
-      bgMid: `hsl(${hue}, 52%, 7%)`,
-      bgOuter: `hsl(${hue}, 45%, 3%)`,
-      accent: `hsl(${(hue + 20) % 360}, 95%, 62%)`
+      bgInner: hslToHex(hue, 58, 13),
+      bgMid: hslToHex(hue, 52, 7),
+      bgOuter: hslToHex(hue, 45, 3),
+      accent: hslToHex((hue + 20) % 360, 92, 62)
     };
   }
 

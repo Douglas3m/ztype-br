@@ -1,6 +1,6 @@
 {
   "name": "ztype-br",
-  "version": "3.2.0",
+  "version": "3.3.0",
   "description": "ZTYPE BR - Jogo de digitação espacial 3D em português com Nave Aliada, Arsenal Expandido, Áudio 300%, Save/Load e 10.000.000+ Possibilidades",
   "main": "main.js",
   "author": "Douglas3m",
@@ -27,7 +27,9 @@
       "styles.css",
       "words.js",
       "audio.js",
+      "spacebg.js",
       "ship3d.js",
+      "enemies3d.js",
       "game.js",
       "build/icon.ico",
       "build/icon.png"
