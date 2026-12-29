@@ -7,8 +7,8 @@
   "license": "MIT",
   "scripts": {
     "start": "electron .",
-    "dist": "electron-builder --win nsis",
-    "dist:linux": "electron-builder --linux deb"
+    "dist": "electron-builder --win nsis --publish never",
+    "dist:linux": "electron-builder --linux deb --publish never"
   },
   "devDependencies": {
     "electron": "^35.0.0",
